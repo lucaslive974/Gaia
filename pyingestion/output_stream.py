@@ -2,29 +2,8 @@ import csv
 from collections.abc import Mapping
 from enum import Enum
 from os import path
-from typing import Generic, cast
 
-from pyingestion.types import T_out
-
-
-class OutputStream(Generic[T_out]):
-    input_type: type[T_out] = cast(type[T_out], object)
-
-    def write(self, item: T_out) -> None:  # pyright: ignore[reportUnusedParameter]
-        raise NotImplementedError
-
-
-class MultiOutputStream(OutputStream[T_out]):
-    input_type: type[T_out] = cast(type[T_out], object)
-
-    def __init__(self, streams: list[OutputStream[T_out]]):
-        self.streams = streams
-        if streams:
-            self.input_type = streams[0].input_type
-
-    def write(self, item: T_out) -> None:
-        for stream in self.streams:
-            stream.write(item)
+from pyingestion.core.ports import OutputStream
 
 
 class CsvWriteStream(OutputStream[dict[str, str]]):

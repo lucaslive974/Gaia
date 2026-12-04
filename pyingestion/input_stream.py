@@ -1,28 +1,7 @@
 import os
 from abc import ABC, abstractmethod
-from collections.abc import Generator
-from typing import Generic
 
-from pyingestion.extraction_session import ExtractionSession
-from pyingestion.types import T_in, T_source
-
-
-class InputStream(Generic[T_source, T_in], ABC):
-    """
-    Abstract Base Class representing a generic input stream.
-    Its responsibility is to read from a source and yield text units.
-    """
-
-    current_unit_index: int = 0
-    total_units: int = 0
-
-    @abstractmethod
-    def read(
-        self, source: T_source, session: ExtractionSession | None = None
-    ) -> Generator[T_in, None, None]:
-        """
-        Reads from the source, updates the session, and yields groups (units) of text.
-        """
+from pyingestion.core.ports import InputStream
 
 
 class FileInputStream(InputStream[str, str], ABC):

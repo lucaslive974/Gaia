@@ -1,10 +1,9 @@
 import os
+from typing import cast
 
-from pyingestion.extraction_session import ExtractionSession
-from pyingestion.input_stream import InputStream
-from pyingestion.output_stream import OutputStream
-from pyingestion.transform_stream import TransformStream
-from pyingestion.types import T_in, T_out, T_source
+from pyingestion.core.ports import InputStream, OutputStream, TransformStream
+from pyingestion.core.session import ExtractionSession
+from pyingestion.core.types import T_in, T_out, T_source
 
 
 class PyIngestion:
@@ -58,8 +57,6 @@ class PyIngestion:
                     partial_results = None
                     if parse_test_fn:
                         try:
-                            from typing import cast
-
                             res = cast(
                                 tuple[dict[str, str], object], parse_test_fn(unit_text)
                             )

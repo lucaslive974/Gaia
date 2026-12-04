@@ -50,7 +50,3 @@ class PipelineEvents:
     FILE_COMPLETED = "file.completed"
     EXTRACTION_COMPLETED = "extraction.completed"
     EXTRACTION_ERROR = "extraction.error"
-
-
-# Legacy compatibility exports if needed, or simply delete them and refactor everywhere.
-# Since we are fully migrating to EventBus, we will drop ExtractionObserver, QueueObserver, DefaultExtractionObserver.

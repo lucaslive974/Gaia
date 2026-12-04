@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 from click.testing import CliRunner
 
 from pyingestion.cli.main import cli
-from pyingestion.pyingestion import PyIngestion
+from pyingestion.core.engine import PyIngestion
 
 
 def test_main_execution_flow_to_ui(temp_file_factory):
@@ -52,7 +52,7 @@ def test_main_execution_flow_to_test(temp_file_factory):
         assert args[0] == __file__
 
 
-@patch("pyingestion.pyingestion.os.path.exists")
+@patch("pyingestion.core.engine.os.path.exists")
 def test_app_controller_validations_and_process(mock_exists):
     mock_exists.return_value = True
 
@@ -130,7 +130,7 @@ def test_cli_log_deletion(
     mock_remove.assert_not_called()
 
 
-@patch("pyingestion.pyingestion.os.path.exists")
+@patch("pyingestion.core.engine.os.path.exists")
 def test_gaia_process_with_direct_file(mock_exists):
     mock_exists.return_value = True
 
