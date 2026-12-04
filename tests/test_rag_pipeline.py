@@ -11,14 +11,15 @@ import pytest
 from click.testing import CliRunner
 
 from pyingestion import PyIngestion
+from pyingestion.adapters.outputs import SqliteVectorOutputStream
+from pyingestion.adapters.transforms import ChunkerTransformStream
 from pyingestion.cli.builder import (
     build_output_stream_from_config,
     build_transform_stream_from_config,
 )
 from pyingestion.cli.cli_helper import cli
 from pyingestion.config_models import PipelineConfig
-from pyingestion.input_stream import InputStream
-from pyingestion.rag_streams import ChunkerTransformStream, SqliteVectorOutputStream
+from pyingestion.core.ports import InputStream
 
 HAS_SENTENCE_TRANSFORMERS = (
     importlib.util.find_spec("sentence_transformers") is not None
@@ -138,7 +139,10 @@ def test_rag_pipeline_builder_integration() -> None:
 @requires_sentence_transformers
 @pytest.mark.usefixtures("mock_sentence_transformers")
 def test_transform_stream_factory() -> None:
-    from pyingestion.transform_stream import TransformStreamFactory, TransformStreamType
+    from pyingestion.adapters.transforms import (
+        TransformStreamFactory,
+        TransformStreamType,
+    )
 
     # Test factory creation of embed stream
     stream = TransformStreamFactory.create(

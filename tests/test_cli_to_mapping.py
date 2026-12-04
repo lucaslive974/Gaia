@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
+from pyingestion.adapters.outputs import CsvWriteStream, SqliteOutputStream
 from pyingestion.cli.main import cli
-from pyingestion.output_stream import CsvWriteStream, SqliteOutputStream
 
 
 def test_click_cli_csv_mapping(temp_file_factory):

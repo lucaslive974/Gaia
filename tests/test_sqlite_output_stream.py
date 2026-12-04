@@ -1,7 +1,7 @@
 import os
 import sqlite3
 
-from pyingestion.output_stream import SqliteOutputStream
+from pyingestion.adapters.outputs import SqliteOutputStream
 
 
 def test_sqlite_output_stream_auto_creation_and_insertion(tmp_path):

@@ -4,9 +4,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from pyingestion.adapters.session import FileExtractionSession
 from pyingestion.core.engine import PyIngestion
 from pyingestion.core.session import ExtractionSession
-from pyingestion.extraction_session import FileExtractionSession
 
 
 class TestResumeSession:
@@ -66,7 +66,7 @@ class TestResumeSession:
         session.total_pages = cast(int, restored_state["total_pages"])
 
         # Mock input stream
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
@@ -75,7 +75,7 @@ class TestResumeSession:
             PdfInputStream, "_find_files", return_value=["file1.pdf", "file2.pdf"]
         ):
             # Mock read's inner processing or mock reader
-            with patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader:
+            with patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader:
                 mock_reader_instance = MagicMock()
                 page = MagicMock()
                 page.extract_text.return_value = "raw text"
@@ -129,7 +129,7 @@ class TestResumeSession:
         session.failed_pages = cast(int, restored_state["failed_pages"])
         session.total_pages = cast(int, restored_state["total_pages"])
 
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
@@ -137,7 +137,7 @@ class TestResumeSession:
             patch.object(
                 PdfInputStream, "_find_files", return_value=["file1.pdf", "file2.pdf"]
             ),
-            patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader,
+            patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader,
         ):
             mock_reader_instance = MagicMock()
             page = MagicMock()
@@ -193,7 +193,7 @@ class TestResumeSession:
         session.failed_pages = cast(int, restored_state["failed_pages"])
         session.total_pages = cast(int, restored_state["total_pages"])
 
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
@@ -201,7 +201,7 @@ class TestResumeSession:
             patch.object(
                 PdfInputStream, "_find_files", return_value=["file1.pdf", "file2.pdf"]
             ),
-            patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader,
+            patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader,
         ):
             mock_reader_instance = MagicMock()
             page = MagicMock()
@@ -213,7 +213,9 @@ class TestResumeSession:
             transform_stream.transform.return_value = {"field": "val"}
             output_stream = MagicMock()
 
-            with patch("pyingestion.extraction_session.open", create=True) as mock_open:
+            with patch(
+                "pyingestion.adapters.session.file_session.open", create=True
+            ) as mock_open:
                 controller = PyIngestion()
                 success = controller.process(
                     source=resume_setup.input_dir,
@@ -260,12 +262,12 @@ class TestResumeSession:
         session.failed_pages = cast(int, restored_state["failed_pages"])
         session.total_pages = cast(int, restored_state["total_pages"])
 
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
         with patch.object(PdfInputStream, "_find_files", return_value=["file1.pdf"]):
-            with patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader:
+            with patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader:
                 mock_reader_instance = MagicMock()
                 page = MagicMock()
                 page.extract_text.return_value = "raw text"
@@ -317,7 +319,7 @@ class TestResumeSession:
         session.failed_pages = cast(int, restored_state["failed_pages"])
         session.total_pages = cast(int, restored_state["total_pages"])
 
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
@@ -325,7 +327,7 @@ class TestResumeSession:
             patch.object(
                 PdfInputStream, "_find_files", return_value=["file1.pdf", "file2.pdf"]
             ),
-            patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader,
+            patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader,
         ):
             mock_reader_instance = MagicMock()
             page = MagicMock()
@@ -350,12 +352,12 @@ class TestResumeSession:
             assert os.path.isfile(resume_setup.state_file_cwd) is True
 
     def test_skip_blank_pages(self, resume_setup):
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
         with patch.object(PdfInputStream, "_find_files", return_value=["file1.pdf"]):
-            with patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader:
+            with patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader:
                 mock_reader_instance = MagicMock()
                 page1 = MagicMock()
                 page1.extract_text.return_value = "   "  # Blank page!
@@ -393,7 +395,7 @@ class TestResumeSession:
                 transform_stream.transform.assert_called_once_with("raw text")
 
     def test_custom_error_handler(self, resume_setup):
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream(pages_per_unit=1)
 
@@ -405,7 +407,7 @@ class TestResumeSession:
         session = FileExtractionSession(error_handler=my_error_handler)
 
         with patch.object(PdfInputStream, "_find_files", return_value=["file1.pdf"]):
-            with patch("pyingestion.input_streams.PdfReader") as mock_pdf_reader:
+            with patch("pyingestion.adapters.inputs.pdf.PdfReader") as mock_pdf_reader:
                 mock_reader_instance = MagicMock()
                 page = MagicMock()
                 page.extract_text.return_value = "error page"

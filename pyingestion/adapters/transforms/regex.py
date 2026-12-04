@@ -1,14 +1,9 @@
 import json
 import os
 import re
-from collections.abc import Callable, Mapping
-from enum import Enum
-from typing import Any, TypedDict, cast
+from typing import TypedDict, cast
 
-from pyingestion.core.ports import (
-    RegexEngine,
-    TransformStream,
-)
+from pyingestion.core.ports import RegexEngine
 
 
 class PatternConfig(TypedDict):
@@ -25,16 +20,16 @@ class NativeRegexEngine(RegexEngine):
     output_type = cast(type[dict[str, str]], dict)
 
     def __init__(self, patterns_data: dict[str, object]):
-        self.config_file = None
+        self.config_file: str | None = None
         self.patterns: dict[str, PatternConfig] = {}
         self.load_and_validate(patterns_data)
 
     @property
-    def regex_file_path(self):
+    def regex_file_path(self) -> str | None:
         return self.config_file
 
     @regex_file_path.setter
-    def regex_file_path(self, value):
+    def regex_file_path(self, value: str | None) -> None:
         self.config_file = value
 
     @staticmethod
@@ -185,50 +180,3 @@ class NativeRegexEngine(RegexEngine):
                 matched_status[key] = False
 
         return results, matched_status
-
-
-class TransformStreamType(Enum):
-    REGEX = "regex"
-    EMBED = "embed"
-    EMBED_TRANSFORM = "embed-transform"
-
-
-class TransformStreamFactory:
-    _CREATORS: dict[
-        str, Callable[[Mapping[str, object]], TransformStream[Any, Any]]  # pyright: ignore[reportExplicitAny]
-    ] = {}
-
-    @classmethod
-    def register(
-        cls,
-        type_name: str,
-        creator: Callable[[Mapping[str, object]], TransformStream[Any, Any]],  # pyright: ignore[reportExplicitAny]
-    ) -> None:
-        cls._CREATORS[type_name] = creator
-
-    @staticmethod
-    def create(
-        transform_type: str | TransformStreamType,
-        config: Mapping[str, object] | None = None,
-    ) -> TransformStream[Any, Any]:  # pyright: ignore[reportExplicitAny]
-        pt = (
-            transform_type.value
-            if isinstance(transform_type, TransformStreamType)
-            else transform_type.lower()
-        )
-
-        cfg = config or {}
-        if pt == "regex":
-            rules_file = str(cfg.get("config_file") or cfg.get("rules_file") or "")
-            if not rules_file:
-                raise ValueError(
-                    "Transform of type 'regex' requires 'config_file' or 'rules_file'."
-                )
-            return NativeRegexEngine.from_file(rules_file)
-        elif pt in ("embed", "embed-transform"):
-            creator = TransformStreamFactory._CREATORS.get(pt)
-            if not creator:
-                raise ValueError(f"Transform type '{pt}' is not registered.")
-            return creator(cfg)
-        else:
-            raise ValueError(f"Unknown transform type: {pt}")

@@ -5,10 +5,10 @@ from unittest.mock import MagicMock, patch
 from pyingestion import NativeRegexEngine, PyIngestion, SqliteOutputStream
 
 
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isdir")
-@patch("pyingestion.input_stream.os.listdir")
-@patch("pyingestion.input_streams.PdfReader")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isdir")
+@patch("pyingestion.adapters.inputs.base.os.listdir")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
 def test_sqlite_integration_flow(
     mock_pdf_reader, mock_listdir, mock_isdir, mock_exists, tmp_path, temp_file_factory
 ):
@@ -41,7 +41,7 @@ def test_sqlite_integration_flow(
     regex_engine = NativeRegexEngine.from_file(rules_file)
 
     # Input/Output Stream
-    from pyingestion.input_streams import PdfInputStream
+    from pyingestion.adapters.inputs import PdfInputStream
 
     input_stream = PdfInputStream(pages_per_unit=1, recursive=False)
     output_stream = SqliteOutputStream(db_path, table_name)

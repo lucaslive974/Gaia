@@ -62,7 +62,7 @@ def cli(ctx, source, resume, test, dump, config, lang):
 @click.option("--recursive", is_flag=True, help="Scan directories recursively.")
 @click.pass_context
 def pdf_input(ctx, pages_per_unit, recursive):
-    from pyingestion.input_streams import PdfInputStream
+    from pyingestion.adapters.inputs import PdfInputStream
 
     ctx.obj["input_stream"] = PdfInputStream(
         pages_per_unit=pages_per_unit, recursive=recursive
@@ -76,7 +76,7 @@ def pdf_input(ctx, pages_per_unit, recursive):
 @click.option("--recursive", is_flag=True, help="Scan directories recursively.")
 @click.pass_context
 def docx_input(ctx, pages_per_unit, recursive):
-    from pyingestion.input_streams import DocxInputStream
+    from pyingestion.adapters.inputs import DocxInputStream
 
     ctx.obj["input_stream"] = DocxInputStream(
         pages_per_unit=pages_per_unit, recursive=recursive
@@ -90,7 +90,7 @@ def docx_input(ctx, pages_per_unit, recursive):
 @click.option("--recursive", is_flag=True, help="Scan directories recursively.")
 @click.pass_context
 def ocr_input(ctx, pages_per_unit, recursive):
-    from pyingestion.input_streams import OcrInputStream
+    from pyingestion.adapters.inputs import OcrInputStream
 
     ctx.obj["input_stream"] = OcrInputStream(
         pages_per_unit=pages_per_unit, recursive=recursive
@@ -107,7 +107,7 @@ def ocr_input(ctx, pages_per_unit, recursive):
 )
 @click.pass_context
 def regex_transform(ctx, regex):
-    from pyingestion.transform_stream import NativeRegexEngine
+    from pyingestion.adapters.transforms import NativeRegexEngine
 
     ctx.obj["transform_stream"] = NativeRegexEngine.from_file(regex)
 
@@ -123,7 +123,7 @@ def regex_transform(ctx, regex):
 )
 @click.pass_context
 def embed_transform(ctx, chunk_size, chunk_overlap, device):
-    from pyingestion.rag_streams import ChunkerTransformStream
+    from pyingestion.adapters.transforms import ChunkerTransformStream
 
     ctx.obj["transform_stream"] = ChunkerTransformStream(
         chunk_size=chunk_size, chunk_overlap=chunk_overlap, device=device
@@ -136,7 +136,7 @@ def embed_transform(ctx, chunk_size, chunk_overlap, device):
 )
 @click.pass_context
 def csv_output(ctx, output):
-    from pyingestion.output_stream import CsvWriteStream
+    from pyingestion.adapters.outputs import CsvWriteStream
 
     ctx.obj["output_stream"] = CsvWriteStream(output)
 
@@ -150,7 +150,7 @@ def csv_output(ctx, output):
 )
 @click.pass_context
 def sqlite_output(ctx, db, table):
-    from pyingestion.output_stream import SqliteOutputStream
+    from pyingestion.adapters.outputs import SqliteOutputStream
 
     ctx.obj["output_stream"] = SqliteOutputStream(db, table)
 
@@ -168,7 +168,7 @@ def sqlite_output(ctx, db, table):
 )
 @click.pass_context
 def sqlite_vector_output(ctx, db, table):
-    from pyingestion.rag_streams import SqliteVectorOutputStream
+    from pyingestion.adapters.outputs import SqliteVectorOutputStream
 
     ctx.obj["output_stream"] = SqliteVectorOutputStream(db_path=db, table_name=table)
 
@@ -180,7 +180,7 @@ def sqlite_vector_output(ctx, db, table):
 )
 @click.pass_context
 def mysql_output(ctx, connection, table):
-    from pyingestion.output_stream import MysqlOutputStream
+    from pyingestion.adapters.outputs import MysqlOutputStream
 
     conn = connection or os.environ.get("DATABASE_URL")
     if not conn:
@@ -220,7 +220,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
     if not input_stream and config_path:
         input_stream = build_input_stream_from_config(config_obj)
     if not input_stream and (test_file or dump_file):
-        from pyingestion.input_streams import InputStreamFactory
+        from pyingestion.adapters.inputs import InputStreamFactory
 
         input_stream = InputStreamFactory.from_file_path(str(test_file or dump_file))
 
@@ -234,7 +234,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
     if not output_stream and config_path:
         output_stream = build_output_stream_from_config(config_obj)
     if not output_stream:
-        from pyingestion.output_stream import CsvWriteStream
+        from pyingestion.adapters.outputs import CsvWriteStream
 
         output_stream = CsvWriteStream()
 
@@ -251,13 +251,13 @@ def process_pipeline(ctx, _processors, **_kwargs):
     if test_file:
         if not transform_stream:
             if resume:
-                from pyingestion.extraction_session import FileExtractionSession
+                from pyingestion.adapters.session import FileExtractionSession
 
                 state = FileExtractionSession.load(str(test_file))
                 if state:
                     regex_path = state.get("config_file") or state.get("regex_file")
                     if isinstance(regex_path, str):
-                        from pyingestion.transform_stream import NativeRegexEngine
+                        from pyingestion.adapters.transforms import NativeRegexEngine
 
                         transform_stream = NativeRegexEngine.from_file(regex_path)
             if not transform_stream:
@@ -270,7 +270,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
     # 3. Regular Execution (UI Mode)
     if not source:
         if resume:
-            from pyingestion.extraction_session import FileExtractionSession
+            from pyingestion.adapters.session import FileExtractionSession
 
             cwd_state = os.path.join(os.getcwd(), ".gaia_resume.json")
             if os.path.exists(cwd_state):
@@ -288,20 +288,20 @@ def process_pipeline(ctx, _processors, **_kwargs):
 
     if not transform_stream:
         if resume:
-            from pyingestion.extraction_session import FileExtractionSession
+            from pyingestion.adapters.session import FileExtractionSession
 
             state = FileExtractionSession.load(str(source))
             if state:
                 regex_path = state.get("config_file") or state.get("regex_file")
                 if isinstance(regex_path, str):
-                    from pyingestion.transform_stream import NativeRegexEngine
+                    from pyingestion.adapters.transforms import NativeRegexEngine
 
                     transform_stream = NativeRegexEngine.from_file(regex_path)
         if not transform_stream:
             raise click.UsageError("Transform stream is required.")
 
     if not input_stream:
-        from pyingestion.input_streams import PdfInputStream
+        from pyingestion.adapters.inputs import PdfInputStream
 
         input_stream = PdfInputStream()
 

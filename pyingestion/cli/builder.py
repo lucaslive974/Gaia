@@ -33,7 +33,7 @@ def load_config_file(file_path: str) -> dict[str, object]:
 def build_input_stream_from_config(
     config_data: object,
 ) -> InputStream[Any, Any]:  # pyright: ignore[reportExplicitAny]
-    from pyingestion.input_streams import InputStreamFactory
+    from pyingestion.adapters.inputs import InputStreamFactory
 
     if not isinstance(config_data, PipelineConfig):
         try:
@@ -52,7 +52,7 @@ def build_input_stream_from_config(
 def build_transform_stream_from_config(
     config_data: object,
 ) -> TransformStream[Any, Any]:  # pyright: ignore[reportExplicitAny]
-    from pyingestion.transform_stream import TransformStreamFactory
+    from pyingestion.adapters.transforms import TransformStreamFactory
 
     if not isinstance(config_data, PipelineConfig):
         try:
@@ -94,7 +94,7 @@ def build_transform_stream_from_config(
 def build_output_stream_from_config(
     config_data: object,
 ) -> OutputStream[Any]:  # pyright: ignore[reportExplicitAny]
-    from pyingestion.output_stream import OutputStreamFactory
+    from pyingestion.adapters.outputs import OutputStreamFactory
 
     if not isinstance(config_data, PipelineConfig):
         try:
@@ -109,7 +109,7 @@ def build_output_stream_from_config(
         if to_dest == "sqlite":
             out_path = "records.db"
         elif to_dest == "sqlite-vector":
-            from pyingestion.rag_streams import SqliteVectorOutputStream
+            from pyingestion.adapters.outputs import SqliteVectorOutputStream
 
             return SqliteVectorOutputStream(db_path="vector_store.db")
         try:
@@ -123,7 +123,7 @@ def build_output_stream_from_config(
         if to_dest == "sqlite" and out_path.endswith(".csv"):
             out_path = out_path[:-4] + ".db"
         if to_dest == "sqlite-vector":
-            from pyingestion.rag_streams import SqliteVectorOutputStream
+            from pyingestion.adapters.outputs import SqliteVectorOutputStream
 
             return SqliteVectorOutputStream(db_path=out_path)
         try:
@@ -137,7 +137,7 @@ def build_output_stream_from_config(
         out_type = item.type
         cfg = item.model_dump(exclude_none=True)
         if out_type == "sqlite-vector":
-            from pyingestion.rag_streams import SqliteVectorOutputStream
+            from pyingestion.adapters.outputs import SqliteVectorOutputStream
 
             db_path = str(cfg.get("db_path") or cfg.get("path") or "vector_store.db")
             table_name = str(cfg.get("table_name") or cfg.get("table") or "embeddings")

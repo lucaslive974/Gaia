@@ -2,9 +2,9 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
+from pyingestion.adapters.outputs import SqliteOutputStream
 from pyingestion.cli.main import cli
-from pyingestion.input_stream import InputStream
-from pyingestion.output_stream import SqliteOutputStream
+from pyingestion.core.ports import InputStream
 
 
 def test_config_pipeline_builder_parsing(temp_file_factory):
