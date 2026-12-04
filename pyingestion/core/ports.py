@@ -1,18 +1,26 @@
 from abc import ABC, abstractmethod
-from collections.abc import Generator
-from typing import Generic, TypeVar, cast
+from collections.abc import Generator, Mapping, Sequence
+from typing import Any, Generic, overload
 
 from pyingestion.core.session import ExtractionSession
-from pyingestion.core.types import T_in, T_out, T_source
+from pyingestion.core.types import (
+    T_a,
+    T_b,
+    T_c,
+    T_d,
+    T_in_co,
+    T_in_contra,
+    T_out_co,
+    T_out_contra,
+    T_src_contra,
+    T_val,
+)
 
-T_transform_in = TypeVar("T_transform_in", contravariant=True)
-T_transform_out = TypeVar("T_transform_out", covariant=True)
 
-
-class InputStream(Generic[T_source, T_in], ABC):
+class InputStream(Generic[T_src_contra, T_in_co], ABC):
     """
     Abstract Base Class representing a generic input stream.
-    Its responsibility is to read from a source and yield text units.
+    Its responsibility is to read from a source and yield units of data.
     """
 
     current_unit_index: int = 0
@@ -20,50 +28,79 @@ class InputStream(Generic[T_source, T_in], ABC):
 
     @abstractmethod
     def read(
-        self, source: T_source, session: ExtractionSession | None = None
-    ) -> Generator[T_in, None, None]:
+        self, source: T_src_contra, session: ExtractionSession | None = None
+    ) -> Generator[T_in_co, None, None]:
         """
-        Reads from the source, updates the session, and yields groups (units) of text.
+        Reads from the source, updates the session, and yields groups (units) of data.
         """
 
 
-class TransformStream(Generic[T_transform_in, T_transform_out]):
-    input_type: type[T_transform_in] = cast(type[T_transform_in], object)
-    output_type: type[T_transform_out] = cast(type[T_transform_out], object)
+class TransformStream(Generic[T_in_contra, T_out_co]):
+    input_type: type[object] = object
+    output_type: type[object] = object
 
-    def transform(self, data: T_transform_in) -> T_transform_out:  # pyright: ignore[reportUnusedParameter]
+    def transform(self, data: T_in_contra) -> T_out_co:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError
 
 
-class ParallelTransformStream(TransformStream[T_transform_in, dict[str, object]]):
-    input_type: type[T_transform_in] = cast(type[T_transform_in], object)
-    output_type: type[dict[str, object]] = cast(type[dict[str, object]], dict)
+class ParallelTransformStream(TransformStream[T_in_contra, dict[str, T_val]]):
+    output_type: type[object] = dict
 
     def __init__(
-        self, transforms: list[TransformStream[T_transform_in, dict[str, object]]]
+        self, transforms: Sequence[TransformStream[T_in_contra, Mapping[str, T_val]]]
     ):
-        self.transforms = transforms
-        if transforms:
-            self.input_type = transforms[0].input_type
+        self.transforms = list(transforms)
+        if self.transforms:
+            self.input_type = self.transforms[0].input_type
 
-    def transform(self, data: T_transform_in) -> dict[str, object]:
-        result: dict[str, object] = {}
+    def transform(self, data: T_in_contra) -> dict[str, T_val]:
+        result: dict[str, T_val] = {}
         for transform in self.transforms:
             res = transform.transform(data)
-            if isinstance(res, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
+            if isinstance(res, Mapping):  # pyright: ignore[reportUnnecessaryIsInstance]
                 result.update(res)
         return result
 
 
-class ChainedTransformStream(TransformStream[object, object]):
-    def __init__(self, transforms: list[TransformStream[object, object]]):
-        self.transforms = transforms
-        if transforms:
-            self.input_type = transforms[0].input_type
-            self.output_type = transforms[-1].output_type
+class ChainedTransformStream(TransformStream[T_in_contra, T_out_co]):
+    def __init__(self, transforms: Sequence[TransformStream[Any, Any]]):  # pyright: ignore[reportExplicitAny]
+        self.transforms = list(transforms)
+        if self.transforms:
+            self.input_type = self.transforms[0].input_type
+            self.output_type = self.transforms[-1].output_type
 
-    def transform(self, data: object) -> object:
-        current = data
+    @overload
+    @classmethod
+    def compose(
+        cls,
+        t1: TransformStream[T_a, T_b],
+        t2: TransformStream[T_b, T_c],
+        /,
+    ) -> "ChainedTransformStream[T_a, T_c]": ...
+
+    @overload
+    @classmethod
+    def compose(
+        cls,
+        t1: TransformStream[T_a, T_b],
+        t2: TransformStream[T_b, T_c],
+        t3: TransformStream[T_c, T_d],
+        /,
+    ) -> "ChainedTransformStream[T_a, T_d]": ...
+
+    @classmethod
+    def compose(
+        cls,
+        *transforms: TransformStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+    ) -> "ChainedTransformStream[Any, Any]":  # pyright: ignore[reportExplicitAny]
+        """
+        Type-safe constructor for chaining transforms where mypy verifies
+        that each step's output matches the next step's input.
+        """
+        return cls(list(transforms))
+
+    def transform(self, data: T_in_contra) -> T_out_co:
+        current: Any = data  # pyright: ignore[reportExplicitAny]
         for transform in self.transforms:
             current = transform.transform(current)
         return current
@@ -85,21 +122,19 @@ class RegexEngine(TransformStream[str, dict[str, str]], ABC):
         """
 
 
-class OutputStream(Generic[T_out]):
-    input_type: type[T_out] = cast(type[T_out], object)
+class OutputStream(Generic[T_out_contra]):
+    input_type: type[object] = object
 
-    def write(self, item: T_out) -> None:  # pyright: ignore[reportUnusedParameter]
+    def write(self, item: T_out_contra) -> None:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError
 
 
-class MultiOutputStream(OutputStream[T_out]):
-    input_type: type[T_out] = cast(type[T_out], object)
+class MultiOutputStream(OutputStream[T_out_contra]):
+    def __init__(self, streams: Sequence[OutputStream[T_out_contra]]):
+        self.streams = list(streams)
+        if self.streams:
+            self.input_type = self.streams[0].input_type
 
-    def __init__(self, streams: list[OutputStream[T_out]]):
-        self.streams = streams
-        if streams:
-            self.input_type = streams[0].input_type
-
-    def write(self, item: T_out) -> None:
+    def write(self, item: T_out_contra) -> None:
         for stream in self.streams:
             stream.write(item)
