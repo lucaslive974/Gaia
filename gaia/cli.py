@@ -1,5 +1,6 @@
+import json
 import os
-from typing import cast
+from typing import Any, cast
 
 import click
 
@@ -9,7 +10,9 @@ from gaia.builder import (
     build_transform_stream_from_config,
     load_config_file,
 )
+from gaia.config_models import PipelineConfig
 from gaia.i18n import set_lang
+from pyingestion.core.ports import InputStream, OutputStream, TransformStream
 
 
 @click.group(chain=True, invoke_without_command=True)
@@ -190,115 +193,122 @@ def mysql_output(ctx, connection, table):
     ctx.obj["output_stream"] = MysqlOutputStream(connection_uri=conn, table_name=table)
 
 
-@cli.result_callback()
-@click.pass_context
-def process_pipeline(ctx, _processors, **_kwargs):
-    source = ctx.obj.get("source")
-    resume = ctx.obj.get("resume")
-    test_file = ctx.obj.get("test")
-    dump_file = ctx.obj.get("dump")
-    config_path = ctx.obj.get("config")
+def _load_pipeline_config(config_path: str | None) -> PipelineConfig | None:
+    if not config_path:
+        return None
+    config_data = load_config_file(config_path)
+    if "config" in config_data and isinstance(config_data["config"], dict):
+        config_data = config_data["config"]
+    try:
+        return PipelineConfig.model_validate(config_data)
+    except Exception as e:
+        raise click.ClickException(f"Configuration validation error: {e}")
 
-    config_obj = None
-    if config_path:
-        config_data = load_config_file(config_path)
-        if "config" in config_data and isinstance(config_data["config"], dict):
-            config_data = config_data["config"]
-        from gaia.config_models import PipelineConfig
 
-        try:
-            config_obj = PipelineConfig.model_validate(config_data)
-        except Exception as e:
-            raise click.ClickException(f"Configuration validation error: {e}")
+def _resolve_source_from_resume() -> str | None:
+    cwd_state = os.path.join(os.getcwd(), ".gaia_resume.json")
+    if not os.path.exists(cwd_state):
+        return None
+    try:
+        with open(cwd_state, "r", encoding="utf-8") as f:
+            data = cast(dict[str, object], json.load(f))
+            if data.get("input_dir"):
+                return str(data.get("input_dir"))
+    except Exception:
+        pass
+    return None
 
-    if not source:
-        if config_obj:
-            source = config_obj.input_dir or config_obj.source
 
-    # Resolve input_stream
-    input_stream = ctx.obj.get("input_stream")
-    if not input_stream and config_path:
+def _resolve_transform_from_resume(
+    source: str,
+) -> TransformStream[Any, Any] | None:  # pyright: ignore[reportExplicitAny]
+    from pyingestion.adapters.session import FileExtractionSession
+    from pyingestion.adapters.transforms import NativeRegexEngine
+
+    state = FileExtractionSession.load(source)
+    if not state:
+        return None
+    regex_path = state.get("config_file") or state.get("regex_file")
+    if isinstance(regex_path, str):
+        return NativeRegexEngine.from_file(regex_path)
+    return None
+
+
+def _resolve_streams(
+    ctx_obj: dict[str, Any],  # pyright: ignore[reportExplicitAny]
+    config_obj: PipelineConfig | None,
+    target_file: str | None,
+) -> tuple[
+    InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    OutputStream[Any],  # pyright: ignore[reportExplicitAny]
+]:
+    input_stream = ctx_obj.get("input_stream")
+    if not input_stream and config_obj is not None:
         input_stream = build_input_stream_from_config(config_obj)
-    if not input_stream and (test_file or dump_file):
+    if not input_stream and target_file:
         from pyingestion.adapters.inputs import InputStreamFactory
 
-        input_stream = InputStreamFactory.from_file_path(str(test_file or dump_file))
+        input_stream = InputStreamFactory.from_file_path(str(target_file))
 
-    # Resolve transform_stream
-    transform_stream = ctx.obj.get("transform_stream")
-    if not transform_stream and config_path:
+    transform_stream = ctx_obj.get("transform_stream")
+    if not transform_stream and config_obj is not None:
         transform_stream = build_transform_stream_from_config(config_obj)
 
-    # Resolve output_stream
-    output_stream = ctx.obj.get("output_stream")
-    if not output_stream and config_path:
+    output_stream = ctx_obj.get("output_stream")
+    if not output_stream and config_obj is not None:
         output_stream = build_output_stream_from_config(config_obj)
     if not output_stream:
         from pyingestion.adapters.outputs import CsvWriteStream
 
         output_stream = CsvWriteStream()
 
-    # 1. Run Dump Mode
-    if dump_file:
-        from gaia.terminal_ui import run_dump_mode
+    return input_stream, transform_stream, output_stream
 
-        if not input_stream:
-            raise click.UsageError("Dump mode requires an input stream type.")
-        run_dump_mode(dump_file, input_stream)
-        return
 
-    # 2. Run Test Mode
-    if test_file:
-        if not transform_stream:
-            if resume:
-                from pyingestion.adapters.session import FileExtractionSession
+def _execute_dump_mode(
+    dump_file: str,
+    input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+) -> None:
+    from gaia.terminal_ui import run_dump_mode
 
-                state = FileExtractionSession.load(str(test_file))
-                if state:
-                    regex_path = state.get("config_file") or state.get("regex_file")
-                    if isinstance(regex_path, str):
-                        from pyingestion.adapters.transforms import NativeRegexEngine
+    if not input_stream:
+        raise click.UsageError("Dump mode requires an input stream type.")
+    run_dump_mode(dump_file, input_stream)
 
-                        transform_stream = NativeRegexEngine.from_file(regex_path)
-            if not transform_stream:
-                raise click.UsageError("Test mode requires a transform stream.")
-        from gaia.terminal_ui import run_test_mode
 
-        run_test_mode(test_file, transform_stream, input_stream=input_stream)
-        return
-
-    # 3. Regular Execution (UI Mode)
-    if not source:
-        if resume:
-            from pyingestion.adapters.session import FileExtractionSession
-
-            cwd_state = os.path.join(os.getcwd(), ".gaia_resume.json")
-            if os.path.exists(cwd_state):
-                try:
-                    with open(cwd_state, "r", encoding="utf-8") as f:
-                        import json
-
-                        data = cast(dict[str, object], json.load(f))
-                        if data.get("input_dir"):
-                            source = str(data.get("input_dir"))
-                except Exception:
-                    pass
-        if not source:
-            raise click.UsageError("Source path is required.")
-
+def _execute_test_mode(
+    test_file: str,
+    input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    resume: bool,
+) -> None:
+    if not transform_stream and resume:
+        transform_stream = _resolve_transform_from_resume(str(test_file))
     if not transform_stream:
-        if resume:
-            from pyingestion.adapters.session import FileExtractionSession
+        raise click.UsageError("Test mode requires a transform stream.")
 
-            state = FileExtractionSession.load(str(source))
-            if state:
-                regex_path = state.get("config_file") or state.get("regex_file")
-                if isinstance(regex_path, str):
-                    from pyingestion.adapters.transforms import NativeRegexEngine
+    from gaia.terminal_ui import run_test_mode
 
-                    transform_stream = NativeRegexEngine.from_file(regex_path)
-        if not transform_stream:
-            raise click.UsageError("Transform stream is required.")
+    run_test_mode(test_file, transform_stream, input_stream=input_stream)
+
+
+def _execute_ui_mode(
+    source: str | None,
+    input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    output_stream: OutputStream[Any],  # pyright: ignore[reportExplicitAny]
+    resume: bool,
+) -> None:
+    if not source and resume:
+        source = _resolve_source_from_resume()
+    if not source:
+        raise click.UsageError("Source path is required.")
+
+    if not transform_stream and resume:
+        transform_stream = _resolve_transform_from_resume(str(source))
+    if not transform_stream:
+        raise click.UsageError("Transform stream is required.")
 
     if not input_stream:
         from pyingestion.adapters.inputs import PdfInputStream
@@ -314,3 +324,33 @@ def process_pipeline(ctx, _processors, **_kwargs):
         output_stream=output_stream,
         resume=resume,
     )
+
+
+@cli.result_callback()
+@click.pass_context
+def process_pipeline(
+    ctx: click.Context, _processors: object, **_kwargs: object
+) -> None:
+    source = ctx.obj.get("source")
+    resume = bool(ctx.obj.get("resume"))
+    test_file = ctx.obj.get("test")
+    dump_file = ctx.obj.get("dump")
+    config_path = ctx.obj.get("config")
+
+    config_obj = _load_pipeline_config(config_path)
+    if not source and config_obj:
+        source = config_obj.input_dir or config_obj.source
+
+    input_stream, transform_stream, output_stream = _resolve_streams(
+        ctx.obj, config_obj, test_file or dump_file
+    )
+
+    if dump_file:
+        _execute_dump_mode(dump_file, input_stream)
+        return
+
+    if test_file:
+        _execute_test_mode(test_file, input_stream, transform_stream, resume)
+        return
+
+    _execute_ui_mode(source, input_stream, transform_stream, output_stream, resume)
