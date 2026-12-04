@@ -68,7 +68,7 @@ def _add_output_stream(
     is_flag=True,
     help="Run without terminal UI (useful for piping and automation).",
 )
-@click.version_option(version="0.5.3b1", package_name="pyingestion")
+@click.version_option(package_name="pyingestion")
 @click.pass_context
 def cli(ctx, source, resume, test, dump, config, lang, headless):
     """
