@@ -30,14 +30,13 @@ def test_sqlite_integration_flow(
     table_name = "invoices_table"
 
     # Rules file
-    rules_data = {
-        "invoice_title": {
-            "regex": r"Title:\s*([A-Za-z0-9-]+)",
-            "required": True,
-            "default": "",
-        }
-    }
-    rules_file = temp_file_factory("rules.json", rules_data, is_json=True)
+    rules_toml = (
+        "[invoice_title]\n"
+        "regex = 'Title:\\s*([A-Za-z0-9-]+)'\n"
+        "required = true\n"
+        'default = ""\n'
+    )
+    rules_file = temp_file_factory("rules.toml", rules_toml)
     regex_engine = NativeRegexEngine.from_file(rules_file)
 
     # Input/Output Stream

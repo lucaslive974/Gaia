@@ -1,6 +1,6 @@
-import json
 import os
 import re
+import tomllib
 from typing import TypedDict, cast
 
 from pyingestion.core.ports import RegexEngine
@@ -33,26 +33,7 @@ class NativeRegexEngine(RegexEngine):
         self.config_file = value
 
     @staticmethod
-    def _detect_file_format(file_path: str) -> str:
-        ext = os.path.splitext(file_path)[1].lower()
-        if ext == ".toml":
-            return "toml"
-        return "json"
-
-    @staticmethod
-    def _load_json(file_path: str) -> dict[str, object]:
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                return cast(dict[str, object], json.load(f))
-        except json.JSONDecodeError as e:
-            raise ValueError(f"Erro ao parsear o arquivo JSON de regex: {e}")
-        except Exception as e:
-            raise ValueError(f"Erro ao ler o arquivo JSON de regex: {e}")
-
-    @staticmethod
     def _load_toml(file_path: str) -> dict[str, object]:
-        import tomllib
-
         try:
             with open(file_path, "rb") as f:
                 return tomllib.load(f)
@@ -64,18 +45,14 @@ class NativeRegexEngine(RegexEngine):
     @classmethod
     def from_file(cls, file_path: str | None) -> "NativeRegexEngine":
         """
-        Loads regex patterns from a JSON or TOML file and instantiates the engine.
+        Loads regex patterns from a TOML file and instantiates the engine.
         """
         if not file_path:
             raise ValueError("O caminho do arquivo de regex deve ser fornecido.")
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"Arquivo de regex não encontrado: {file_path}")
 
-        fmt = cls._detect_file_format(file_path)
-        if fmt == "toml":
-            data = cls._load_toml(file_path)
-        else:
-            data = cls._load_json(file_path)
+        data = cls._load_toml(file_path)
 
         engine = cls(data)
         engine.regex_file_path = file_path
@@ -83,7 +60,7 @@ class NativeRegexEngine(RegexEngine):
 
     def load_and_validate(self, data: dict[str, object]):
         if not isinstance(data, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise ValueError("O JSON de regex deve ser um objeto no nível raiz.")  # pyright: ignore[reportUnreachable]
+            raise ValueError("As regras de regex devem ser um objeto no nível raiz.")  # pyright: ignore[reportUnreachable]
 
         patterns: dict[str, PatternConfig] = {}
         for key, value in data.items():

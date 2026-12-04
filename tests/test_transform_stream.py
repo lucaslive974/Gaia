@@ -4,22 +4,21 @@ from pyingestion import NativeRegexEngine
 
 
 class TestRegexEngineFileLoading:
-    def test_load_and_validate_valid_config_from_file(self, temp_file_factory):
-        config = {
-            "data_emissao": {
-                "regex": r"Data\s+de\s+Emiss[ãa]o\s+(\d{2}/\d{2}/\d{4})",
-                "flags": ["IGNORECASE", "VERBOSE"],
-                "required": True,
-                "default": "01/01/2000",
-            },
-            "linha": {
-                "regex": r"Linha:\s+(\d+)",
-                "flags": ["IGNORECASE"],
-                "required": False,
-                "default": "",
-            },
-        }
-        file_path = temp_file_factory("rules.json", config, is_json=True)
+    def test_load_and_validate_valid_toml_config_from_file(self, temp_file_factory):
+        toml_content = """
+        [data_emissao]
+        regex = 'Data\\s+de\\s+Emiss[ãa]o\\s+(\\d{2}/\\d{2}/\\d{4})'
+        flags = ["IGNORECASE", "VERBOSE"]
+        required = true
+        default = "01/01/2000"
+
+        [linha]
+        regex = 'Linha:\\s+(\\d+)'
+        flags = ["IGNORECASE"]
+        required = false
+        default = ""
+        """
+        file_path = temp_file_factory("rules.toml", toml_content)
         engine = NativeRegexEngine.from_file(file_path)
 
         assert engine.regex_file_path == file_path
@@ -31,7 +30,7 @@ class TestRegexEngineFileLoading:
         assert engine.patterns["linha"]["required"] is False
         assert engine.patterns["linha"]["default"] == ""
 
-    def test_load_and_validate_valid_toml_config_from_file(self, temp_file_factory):
+    def test_load_and_parse_toml_config_from_file(self, temp_file_factory):
         toml_content = """
         [infraction_id]
         regex = 'Código da Infração:\\s*([A-Za-z0-9-]+)'
@@ -62,12 +61,7 @@ class TestRegexEngineFileLoading:
 
     def test_load_and_validate_nonexistent_file(self):
         with pytest.raises(FileNotFoundError):
-            NativeRegexEngine.from_file("/nonexistent/file.json")
-
-    def test_load_and_validate_invalid_json(self, temp_file_factory):
-        file_path = temp_file_factory("invalid.json", "{invalid json}")
-        with pytest.raises(ValueError):
-            NativeRegexEngine.from_file(file_path)
+            NativeRegexEngine.from_file("/nonexistent/file.toml")
 
     def test_load_and_validate_invalid_toml(self, temp_file_factory):
         toml_content = """
@@ -163,17 +157,3 @@ class TestRegexEngineParsing:
         assert matched["key1"] is False
         assert results["key2"] == "value2"
         assert matched["key2"] is True
-
-
-class TestRegexEngineUtility:
-    @pytest.mark.parametrize(
-        "filename, expected",
-        [
-            ("rules.json", "json"),
-            ("rules.toml", "toml"),
-            ("rules.TOML", "toml"),
-            ("rules.txt", "json"),
-        ],
-    )
-    def test_detect_file_format(self, filename, expected):
-        assert NativeRegexEngine._detect_file_format(filename) == expected

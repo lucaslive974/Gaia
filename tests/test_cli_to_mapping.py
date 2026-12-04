@@ -7,9 +7,7 @@ from pyingestion.adapters.outputs import CsvWriteStream, SqliteOutputStream
 
 
 def test_click_cli_csv_mapping(temp_file_factory):
-    rules_file = temp_file_factory(
-        "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
-    )
+    rules_file = temp_file_factory("rules.toml", '[invoice_title]\nregex = ".*"\n')
     runner = CliRunner()
     with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
@@ -35,9 +33,7 @@ def test_click_cli_csv_mapping(temp_file_factory):
 
 
 def test_click_cli_sqlite_mapping(temp_file_factory):
-    rules_file = temp_file_factory(
-        "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
-    )
+    rules_file = temp_file_factory("rules.toml", '[invoice_title]\nregex = ".*"\n')
     runner = CliRunner()
     with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(

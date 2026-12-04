@@ -36,7 +36,7 @@ from pyingestion.core.ports import InputStream, OutputStream, TransformStream
     "--config",
     "-c",
     type=click.Path(exists=True),
-    help="Path to config file (JSON or TOML).",
+    help="Path to config file (TOML).",
 )
 @click.option(
     "--lang", "-l", type=click.Choice(["en", "pt"]), help="Language for the interface."
@@ -106,7 +106,7 @@ def ocr_input(ctx, pages_per_unit, recursive):
     "--regex",
     "--config-file",
     required=True,
-    help="Path to regex rules JSON/TOML file.",
+    help="Path to regex rules TOML file.",
 )
 @click.pass_context
 def regex_transform(ctx, regex):
