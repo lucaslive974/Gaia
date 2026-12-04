@@ -14,7 +14,27 @@ from gaia.builder import (
 )
 from gaia.config_models import PipelineConfig
 from gaia.i18n import set_lang
-from pyingestion.core.ports import InputStream, OutputStream, TransformStream
+from pyingestion.core.ports import (
+    ChainedTransformStream,
+    InputStream,
+    MultiOutputStream,
+    OutputStream,
+    TransformStream,
+)
+
+
+def _add_transform_stream(
+    ctx: click.Context,
+    stream: TransformStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+) -> None:
+    ctx.obj.setdefault("transform_streams", []).append(stream)
+
+
+def _add_output_stream(
+    ctx: click.Context,
+    stream: OutputStream[Any],  # pyright: ignore[reportExplicitAny]
+) -> None:
+    ctx.obj.setdefault("output_streams", []).append(stream)
 
 
 @click.group(chain=True, invoke_without_command=True)
@@ -120,7 +140,7 @@ def ocr_input(ctx, pages_per_unit, recursive):
 def regex_transform(ctx, regex):
     from pyingestion.adapters.transforms import NativeRegexEngine
 
-    ctx.obj["transform_stream"] = NativeRegexEngine.from_file(regex)
+    _add_transform_stream(ctx, NativeRegexEngine.from_file(regex))
 
 
 @cli.command("embed-transform")
@@ -136,8 +156,11 @@ def regex_transform(ctx, regex):
 def embed_transform(ctx, chunk_size, chunk_overlap, device):
     from pyingestion.adapters.transforms import ChunkerTransformStream
 
-    ctx.obj["transform_stream"] = ChunkerTransformStream(
-        chunk_size=chunk_size, chunk_overlap=chunk_overlap, device=device
+    _add_transform_stream(
+        ctx,
+        ChunkerTransformStream(
+            chunk_size=chunk_size, chunk_overlap=chunk_overlap, device=device
+        ),
     )
 
 
@@ -149,7 +172,7 @@ def embed_transform(ctx, chunk_size, chunk_overlap, device):
 def csv_output(ctx, output):
     from pyingestion.adapters.outputs import CsvWriteStream
 
-    ctx.obj["output_stream"] = CsvWriteStream(output)
+    _add_output_stream(ctx, CsvWriteStream(output))
 
 
 @cli.command("jsonl-output")
@@ -164,7 +187,7 @@ def csv_output(ctx, output):
 def jsonl_output(ctx, output):
     from pyingestion.adapters.outputs import JsonlOutputStream
 
-    ctx.obj["output_stream"] = JsonlOutputStream(output)
+    _add_output_stream(ctx, JsonlOutputStream(output))
 
 
 @cli.command("sqlite-output")
@@ -178,7 +201,7 @@ def jsonl_output(ctx, output):
 def sqlite_output(ctx, db, table):
     from pyingestion.adapters.outputs import SqliteOutputStream
 
-    ctx.obj["output_stream"] = SqliteOutputStream(db, table)
+    _add_output_stream(ctx, SqliteOutputStream(db, table))
 
 
 @cli.command("sqlite-vector-output")
@@ -196,7 +219,7 @@ def sqlite_output(ctx, db, table):
 def sqlite_vector_output(ctx, db, table):
     from pyingestion.adapters.outputs import SqliteVectorOutputStream
 
-    ctx.obj["output_stream"] = SqliteVectorOutputStream(db_path=db, table_name=table)
+    _add_output_stream(ctx, SqliteVectorOutputStream(db_path=db, table_name=table))
 
 
 @cli.command("mysql-output")
@@ -213,7 +236,103 @@ def mysql_output(ctx, connection, table):
         raise click.UsageError(
             "MySQL output requires --connection or environment variable DATABASE_URL."
         )
-    ctx.obj["output_stream"] = MysqlOutputStream(connection_uri=conn, table_name=table)
+    _add_output_stream(ctx, MysqlOutputStream(connection_uri=conn, table_name=table))
+
+
+def _parse_key_value_args(args: tuple[str, ...]) -> dict[str, object]:
+    parsed: dict[str, object] = {}
+    for item in args:
+        if "=" not in item:
+            raise click.BadParameter(
+                f"Expected 'key=value' format for --arg, got '{item}'."
+            )
+        k, v = item.split("=", 1)
+        parsed[k.strip()] = v
+    return parsed
+
+
+@cli.command("custom-input")
+@click.option(
+    "--target",
+    required=True,
+    help="Path to custom InputStream ('path/to/file.py:ClassName').",
+)
+@click.option(
+    "--arg",
+    "args",
+    multiple=True,
+    help="Key-value argument passed to the plugin ('key=value').",
+)
+@click.pass_context
+def custom_input(ctx, target, args):
+    from pyingestion.adapters.plugin_loader import load_custom_stream
+
+    try:
+        ctx.obj["input_stream"] = load_custom_stream(
+            target,
+            InputStream,  # type: ignore[type-abstract]
+            _parse_key_value_args(args),
+        )
+    except Exception as e:
+        raise click.UsageError(f"Custom input error: {e}")
+
+
+@cli.command("custom-transform")
+@click.option(
+    "--target",
+    required=True,
+    help="Path to custom TransformStream ('path/to/file.py:ClassName').",
+)
+@click.option(
+    "--arg",
+    "args",
+    multiple=True,
+    help="Key-value argument passed to the plugin ('key=value').",
+)
+@click.pass_context
+def custom_transform(ctx, target, args):
+    from pyingestion.adapters.plugin_loader import load_custom_stream
+
+    try:
+        _add_transform_stream(
+            ctx,
+            load_custom_stream(
+                target,
+                TransformStream,
+                _parse_key_value_args(args),
+            ),
+        )
+    except Exception as e:
+        raise click.UsageError(f"Custom transform error: {e}")
+
+
+@cli.command("custom-output")
+@click.option(
+    "--target",
+    required=True,
+    help="Path to custom OutputStream ('path/to/file.py:ClassName').",
+)
+@click.option(
+    "--arg",
+    "args",
+    multiple=True,
+    help="Key-value argument passed to the plugin ('key=value').",
+)
+@click.pass_context
+def custom_output(ctx, target, args):
+    from pyingestion.adapters.plugin_loader import load_custom_stream
+
+    try:
+        _add_output_stream(
+            ctx,
+            load_custom_stream(
+                target,
+                OutputStream,
+                _parse_key_value_args(args),
+            ),
+        )
+    except Exception as e:
+        raise click.UsageError(f"Custom output error: {e}")
 
 
 def _load_pipeline_config(config_path: str | None) -> PipelineConfig | None:
@@ -274,12 +393,22 @@ def _resolve_streams(
 
         input_stream = InputStreamFactory.from_file_path(str(target_file))
 
-    transform_stream = ctx_obj.get("transform_stream")
-    if not transform_stream and config_obj is not None:
+    transform_streams = ctx_obj.get("transform_streams") or []
+    transform_stream: TransformStream[Any, Any] | None = None  # pyright: ignore[reportExplicitAny]
+    if len(transform_streams) == 1:
+        transform_stream = transform_streams[0]
+    elif len(transform_streams) > 1:
+        transform_stream = ChainedTransformStream(transform_streams)
+    elif config_obj is not None:
         transform_stream = build_transform_stream_from_config(config_obj)
 
-    output_stream = ctx_obj.get("output_stream")
-    if not output_stream and config_obj is not None:
+    output_streams = ctx_obj.get("output_streams") or []
+    output_stream: OutputStream[Any] | None = None  # pyright: ignore[reportExplicitAny]
+    if len(output_streams) == 1:
+        output_stream = output_streams[0]
+    elif len(output_streams) > 1:
+        output_stream = MultiOutputStream(output_streams)
+    elif config_obj is not None:
         output_stream = build_output_stream_from_config(config_obj)
     if not output_stream:
         from pyingestion.adapters.outputs import CsvWriteStream
@@ -428,6 +557,8 @@ def _resolve_execution_inputs(
 
 
 def _is_stdout_output(output_stream: OutputStream[Any]) -> bool:  # pyright: ignore[reportExplicitAny]
+    if isinstance(output_stream, MultiOutputStream):
+        return any(_is_stdout_output(s) for s in output_stream.streams)
     return bool(getattr(output_stream, "is_stdout", False))
 
 
