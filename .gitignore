@@ -9,3 +9,7 @@ dist
 .gaia_resume.json
 poc
 *.egg-info/
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
