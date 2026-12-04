@@ -77,7 +77,7 @@ def test_app_controller_validations_and_process(mock_exists):
 @patch("pyingestion.cli.terminal_ui.Live")
 @patch("pyingestion.cli.terminal_ui.TerminalManager")
 @patch("pyingestion.PyIngestion")
-@patch("pyingestion.extraction_session.FileExtractionSession")
+@patch("pyingestion.adapters.session.FileExtractionSession")
 @patch("pyingestion.cli.terminal_ui.os.path.exists")
 @patch("pyingestion.cli.terminal_ui.os.remove")
 def test_cli_log_deletion(
@@ -161,7 +161,7 @@ def test_gaia_process_with_direct_file(mock_exists):
 
 
 def test_default_output_stream_generator():
-    from pyingestion.output_stream import DefaultOutputStream
+    from pyingestion.adapters.outputs import DefaultOutputStream
 
     stream = DefaultOutputStream()
     stream.write({"field": "val1"})

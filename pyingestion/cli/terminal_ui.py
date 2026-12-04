@@ -286,7 +286,7 @@ def run_with_ui(source, input_stream, transform_stream, output_stream, resume=Fa
     ):
         observer.set_live(live)
         try:
-            from pyingestion.extraction_session import FileExtractionSession
+            from pyingestion.adapters.session import FileExtractionSession
 
             session = None
             if resume:
@@ -326,7 +326,7 @@ def run_with_ui(source, input_stream, transform_stream, output_stream, resume=Fa
                     error_handler=cli_error_handler,
                 )
                 session.config_file = getattr(transform_stream, "config_file", None)
-                from pyingestion.output_stream import CsvWriteStream
+                from pyingestion.adapters.outputs import CsvWriteStream
 
                 if isinstance(output_stream, CsvWriteStream):
                     session.output_file = output_stream.get_path()

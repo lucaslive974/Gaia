@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import cast
 
 from pyingestion.core.events import EventBus
-from pyingestion.core.session import ExtractionSession, NoOpExtractionSession
+from pyingestion.core.session import ExtractionSession
 
 
 class FileExtractionSession(ExtractionSession):
@@ -85,10 +85,3 @@ class FileExtractionSession(ExtractionSession):
                     os.remove(p)
                 except Exception:
                     pass
-
-
-__all__ = [
-    "ExtractionSession",
-    "FileExtractionSession",
-    "NoOpExtractionSession",
-]

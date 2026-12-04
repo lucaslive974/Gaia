@@ -10,7 +10,7 @@ from pyingestion import (
 )
 
 
-@patch("pyingestion.input_streams.PdfReader")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
 def test_native_parser_page_count(mock_pdf_reader):
     mock_reader_instance = MagicMock()
     mock_reader_instance.pages = [MagicMock(), MagicMock()]
@@ -20,9 +20,9 @@ def test_native_parser_page_count(mock_pdf_reader):
     assert parser.get_page_count("dummy.pdf") == 2
 
 
-@patch("pyingestion.input_streams.PdfReader")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_native_parser_orchestration(mock_isfile, mock_exists, mock_pdf_reader):
     mock_exists.return_value = True
     mock_isfile.return_value = True
@@ -48,9 +48,9 @@ def test_native_parser_orchestration(mock_isfile, mock_exists, mock_pdf_reader):
     assert session.total_pages == 2
 
 
-@patch("pyingestion.input_streams.PdfReader")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_native_parser_orchestration_multi_page_units(
     mock_isfile, mock_exists, mock_pdf_reader
 ):
@@ -77,9 +77,9 @@ def test_native_parser_orchestration_multi_page_units(
     assert session.total_pages == 2
 
 
-@patch("pyingestion.input_streams.PdfReader")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_parser_cancellation_mid_file(mock_isfile, mock_exists, mock_pdf_reader):
     mock_exists.return_value = True
     mock_isfile.return_value = True
@@ -109,9 +109,9 @@ def test_parser_cancellation_mid_file(mock_isfile, mock_exists, mock_pdf_reader)
     assert len(pages_after_cancel) == 0
 
 
-@patch("pyingestion.input_streams.PdfReader")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.pdf.PdfReader")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_parser_parameterless_session(mock_isfile, mock_exists, mock_pdf_reader):
     mock_exists.return_value = True
     mock_isfile.return_value = True
@@ -155,8 +155,8 @@ def test_docx_parser_page_count(mock_docx_document):
 
 
 @patch("docx.Document")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_docx_parser_orchestration(mock_isfile, mock_exists, mock_docx_document):
     mock_exists.return_value = True
     mock_isfile.return_value = True
@@ -210,8 +210,8 @@ def test_ocr_parser_accepts():
 
 
 @patch("shutil.which")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_ocr_parser_missing_tesseract(mock_isfile, mock_exists, mock_which):
     mock_exists.return_value = True
     mock_isfile.return_value = True
@@ -237,8 +237,8 @@ def test_ocr_parser_missing_poppler_on_pdf(mock_which):
 @patch("shutil.which")
 @patch("PIL.Image.open")
 @patch("pytesseract.image_to_string")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_ocr_parser_image_process(
     mock_isfile, mock_exists, mock_ocr, mock_image_open, mock_which
 ):
@@ -261,8 +261,8 @@ def test_ocr_parser_image_process(
 @patch("pdf2image.pdfinfo_from_path")
 @patch("pdf2image.convert_from_path")
 @patch("pytesseract.image_to_string")
-@patch("pyingestion.input_stream.os.path.exists")
-@patch("pyingestion.input_stream.os.path.isfile")
+@patch("pyingestion.adapters.inputs.base.os.path.exists")
+@patch("pyingestion.adapters.inputs.base.os.path.isfile")
 def test_ocr_parser_pdf_process_lazy(
     mock_isfile, mock_exists, mock_ocr, mock_convert, mock_pdfinfo, mock_which
 ):
