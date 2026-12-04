@@ -37,3 +37,22 @@ def test_event_bus_error_isolation():
     bus.emit(PipelineEvents.PAGE_PROCESSED, state=state)
 
     assert state["safe_called"] is True
+
+
+def test_event_bus_off_unsubscribes_listener():
+    bus = EventBus()
+    calls: list[int] = []
+
+    def listener(val: int) -> None:
+        calls.append(val)
+
+    bus.on(PipelineEvents.PAGE_STARTED, listener)
+    bus.emit(PipelineEvents.PAGE_STARTED, 1)
+
+    bus.off(PipelineEvents.PAGE_STARTED, listener)
+    bus.emit(PipelineEvents.PAGE_STARTED, 2)
+
+    # Removing a listener that is not registered should be a no-op
+    bus.off(PipelineEvents.PAGE_STARTED, listener)
+
+    assert calls == [1]
