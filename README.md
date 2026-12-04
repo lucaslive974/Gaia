@@ -1,424 +1,317 @@
-# PyIngestion (Codename: Gaia) — Generalized Document Data Extractor
+# Gaia & PyIngestion — Modular Document Data Ingestion System
 
-**PyIngestion** (project codename **Gaia**) is a versatile and robust document data extraction system designed to retrieve structured key-value pair (KVP) records from text and files. It is packaged both as a **programmatic Python library** (`pyingestion`) and a feature-rich **command-line tool (CLI)**.
+**Gaia** is a document data ingestion and extraction project split into two cleanly separated Python packages in the same repository:
 
-PyIngestion uses a modular architecture using fast native text extraction and an extensible parser interface to ensure high speed, fidelity, and future adaptability to new file formats.
-
----
-
-## 🚀 Key Features
-
-* **Dual-Purpose Design**:
-  * **Programmatic Library**: Integrate the `TransformStream`, built-in or custom `InputStream` components, and observers directly into your own codebase.
-  * **Command-Line Interface**: Run parsing pipelines directly from your shell with dynamic dashboards, detailed progress tracking, and configurable execution.
-* **Extensible Input Stream (Parser) Architecture**:
-  * Fully decoupled document discovery and data extraction. Programmatic users can write and inject custom input streams (e.g., Docx, OCR, XML) by subclassing the abstract `InputStream` class.
-* **Fast Native PDF Processing**:
-  * Employs fast native layout-based PDF text extraction (via `pypdf`) as a built-in default input stream.
-* **Dynamic Terminal Interface (TUI)**:
-  * Real-time metrics rendered via `rich.live`.
-  * Live status dashboard featuring counters for processed files, pages, failures, and a progress bar with numerical Estimated Time of Arrival (**ETA**).
-* **Robust Session Resume**:
-  * Automatically checkpoints progress using a state file (`.gaia_resume.json`) in the current directory. If interrupted, running the CLI with the `--resume` flag lets you pick up right where you left off, automatically restoring the input source, configuration, and processed files list from the checkpoint without needing to specify options again.
-* **Custom Regex Configurations**:
-  * Supply custom pattern matching rules via a JSON/TOML configuration file.
-* **Multi-Page Unit Grouping**:
-  * Group multiple pages as a single unit using `--pages-per-unit` for patterns that span across page boundaries.
-* **Internationalization (i18n)**:
-  * Complete user interface and message translation support for English (`en`) and Portuguese (`pt`).
-* **Graceful Interrupt Handlers**:
-  * Supports clean cancellation via `ESC` or `Ctrl+C`, ensuring resources, files, and terminal settings are restored safely.
+- **`pyingestion`** — Pure, typed ingestion library built on a **Ports & Adapters (Hexagonal)** architecture (`core/` + `adapters/`), with zero dependency on CLI or terminal UI frameworks.
+- **`gaia`** — Command-Line Application and interactive Terminal UI (Click + Rich + i18n) powered by `pyingestion`, designed for both human operators and automated/AI-agent workflows (`--headless`, streaming JSONL, TOML rules, and local `.py` plugins).
 
 ---
 
-## 📁 Project Directory Structure
+## Key Features
+
+- **Clean Separation (`pyingestion` vs. `gaia`)**:
+  - Use `pyingestion` programmatically without pulling in CLI/TUI concerns.
+  - Use `gaia` from the shell for interactive TUI runs or headless UNIX pipelines.
+- **Compile-Time Generic Stream Safety**:
+  - `InputStream[T_src_contra, T_in_co]`, `TransformStream[T_in_contra, T_out_co]`, and `OutputStream[T_out_contra]` use variance-annotated generics verified by `mypy`.
+  - Type-safe transform chaining via `ChainedTransformStream.compose(...)`, parallel merging via `ParallelTransformStream`, conditional trees via `BranchTransformStream`, and fan-out via `MultiOutputStream`.
+- **Built-In Document Parsers**:
+  - **PDF** (`PdfInputStream`, layout-aware extraction via `pypdf`).
+  - **DOCX** (`DocxInputStream`, page-break & table extraction via `python-docx`).
+  - **OCR** (`OcrInputStream`, images & scanned PDFs via `pytesseract` + `pdf2image`).
+- **TOML-Only Rules & Pipeline Configuration**:
+  - Standardized on **TOML** (Python 3.11+ native `tomllib`) for both regex extraction rules and declarative pipeline definitions — literal `'...'` strings eliminate regex double-escaping.
+- **Headless Mode & Streaming JSONL (AI-Agent & UNIX Pipe Friendly)**:
+  - `gaia --headless -d <file>` dumps raw extracted text with zero UI chrome.
+  - `gaia --headless -t <file> regex-transform -g rules.toml` returns compact, untruncated JSON diagnostics.
+  - `jsonl-output` streams one JSON object per line to `stdout` (or file) in constant memory, with clean `SIGPIPE` handling for pipes like `| head` or `| jq`.
+- **Local `.py` Custom Plugins**:
+  - Load custom `InputStream`, `TransformStream`, or `OutputStream` classes/factories directly from any local Python file (`path/to/plugin.py:ClassName`) via CLI or `pipeline.toml`.
+- **Optional RAG Pipeline**:
+  - `ChunkerTransformStream` (`sentence-transformers`) + `SqliteVectorOutputStream` via the optional `[rag]` extra.
+- **Event-Driven TUI, Session Resume & i18n**:
+  - Decoupled `EventBus` (`PipelineEvents`) driving a real-time `rich.live` dashboard with `ESC`/`Ctrl+C` graceful cancellation, `.gaia_resume.json` checkpoints (`--resume`), and `en`/`pt` localization.
+
+---
+
+## Project Structure
 
 ```text
 Gaia/
-├── pyingestion/
-│   ├── __init__.py          # Main entry points exposing library API classes
-│   ├── __main__.py          # Main entry point for python -m pyingestion
-│   ├── cli/
-│   │   ├── __init__.py      # CLI subpackage initialization
-│   │   ├── builder.py       # Config loaders and pipeline builders
-│   │   ├── cli_helper.py    # Click group, options, commands, and callback definitions
-│   │   ├── main.py          # CLI entry point implementation
-│   │   └── terminal_ui.py   # Rich TUI display and keyboard input handling
-│   ├── pyingestion.py       # Main stateless pipeline execution runner
-│   ├── extraction_session.py# Session progress tracking & state serialization
-│   ├── input_stream.py      # Abstract InputStream base and FileInputStream base
-│   ├── input_streams.py     # Concrete InputStream implementations and InputStreamFactory
-│   ├── i18n.py              # Gettext wrappers and language initialization
-│   ├── locale/              # Compiled translations directory
-│   │   ├── en/LC_MESSAGES/messages.mo
-│   │   └── pt/LC_MESSAGES/messages.mo
-│   ├── observer.py          # Progress notification interface (observer pattern)
-│   ├── output_stream.py     # Output stream interfaces (OutputStream, CsvWriteStream, DefaultOutputStream, SqliteOutputStream, MysqlOutputStream, OutputStreamFactory)
-│   ├── transform_stream.py  # Abstract and concrete TransformStream and RegexEngine implementations
-│   └── types.py             # Type variable declarations for strict typing
-├── pyproject.toml           # Setuptools PEP 621 packaging definitions
-├── requirements.txt         # Package requirements
-├── tests/                   # Extensive test suites
-└── tools/
-    └── linux/
-        ├── compile_locales.sh # Compiles Translation Catalog (.po -> .mo)
-        └── run_tests.sh       # Script to execute unittest suite
+├── pyingestion/                     # Pure Python ingestion library
+│   ├── __init__.py                  # Public library API
+│   ├── core/                        # Framework-free domain & ports
+│   │   ├── engine.py                # PyIngestion stateless pipeline runner
+│   │   ├── events.py                # EventBus & PipelineEvents
+│   │   ├── ports.py                 # Stream ABCs & pure composers (Chained, Parallel, Branch, Multi, Identity)
+│   │   ├── session.py               # ExtractionSession & NoOpExtractionSession
+│   │   └── types.py                 # Invariant & variance-annotated TypeVars
+│   └── adapters/                    # Concrete I/O implementations & factories
+│       ├── plugin_loader.py         # Dynamic local .py plugin loader
+│       ├── inputs/                  # FileInputStream, Pdf, Docx, Ocr, InputStreamFactory
+│       ├── transforms/              # NativeRegexEngine, ChunkerTransformStream, TransformStreamFactory
+│       ├── outputs/                 # Csv, Jsonl, Sqlite, Mysql, SqliteVector, Default (memory), OutputStreamFactory
+│       └── session/                 # FileExtractionSession (.gaia_resume.json)
+├── gaia/                            # CLI & TUI application (depends on pyingestion)
+│   ├── __main__.py                  # python -m gaia
+│   ├── main.py                      # Console entrypoint (`gaia`)
+│   ├── cli.py                       # Click chainable CLI commands & headless execution
+│   ├── builder.py                   # Declarative TOML pipeline builder
+│   ├── config_models.py             # Pydantic config schemas
+│   ├── terminal_ui.py               # Rich TUI, ConsoleObserver, TerminalManager
+│   └── i18n/                        # Gettext & .po/.mo catalogs (en, pt)
+├── tests/                           # Pytest unit & integration suite
+├── tools/linux/                     # Helper scripts (run_tests.sh, compile_locales.sh)
+├── AGENTS.md                        # Operational guide for AI agents (CLI, Python API & repo rules)
+├── llms.txt                         # Compact LLM index
+├── context.md                       # Developer architecture context
+└── pyproject.toml                   # Packaging, Ruff, Mypy & Coverage config
 ```
 
 ---
 
-## 🛠️ Requirements & Installation
+## Installation
 
 ### Prerequisites
-1. **Python 3.11+**
+- **Python 3.11+**
 
-### Environment Setup & Packaging
+### Setup
+```bash
+python -m venv .venv
+source .venv/bin/activate
 
-1. Clone or navigate to the repository:
-   ```bash
-   cd Trabajo/Gaia
-   ```
+# Core library + Gaia CLI
+pip install -e .
 
-2. Setup virtual environment:
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate
-   ```
+# Development tools (pytest, ruff, mypy)
+pip install -e ".[dev]"
 
-3. Install the package in editable mode:
-   - **Standard installation** (core document parsing, regex engine):
-     ```bash
-     pip install -e .
-     ```
-   - **RAG & Embeddings installation** (includes `sentence-transformers` for generating vector embeddings):
-     ```bash
-     pip install -e .[rag]
-     ```
+# Optional RAG embeddings support (sentence-transformers)
+pip install -e ".[rag]"
+```
+
+Verify installation:
+```bash
+gaia --version
+python -m gaia --version
+```
 
 ---
 
-## 💻 Usage
+## Usage as a Python Library (`pyingestion`)
 
-### 1. As a Python Library
-
-You can integrate PyIngestion directly into your Python scripts.
-
-#### Orchestrating the Full Pipeline Programmatically
-
-To execute the entire extraction pipeline on a file or directory:
-
+### 1. Basic Extraction Pipeline
 ```python
-from pyingestion import PyIngestion, PdfInputStream, NativeRegexEngine, CsvWriteStream
+from pyingestion import (
+    CsvWriteStream,
+    NativeRegexEngine,
+    PdfInputStream,
+    PyIngestion,
+)
 
-# 1. Load components
-input_stream = PdfInputStream(pages_per_unit=1)
-transform = NativeRegexEngine.from_file("path/to/rules.json")
-output = CsvWriteStream("custom_output.csv")
-
-# 2. Run the orchestrator
 runner = PyIngestion()
 success = runner.process(
     source="path/to/pdfs",
-    input_stream=input_stream,
-    transform_stream=transform,
-    output_stream=output,
+    input_stream=PdfInputStream(pages_per_unit=1),
+    transform_stream=NativeRegexEngine.from_file("rules.toml"),
+    output_stream=CsvWriteStream("output.csv"),
 )
 ```
 
-#### Orchestrating a RAG Ingestion Pipeline Programmatically
-
-To perform chunking, vector embedding generation, and SQLite database persistence (RAG flow):
-
+### 2. Type-Safe Chaining & Conditional Decision Trees
 ```python
 from pyingestion import (
-    PyIngestion,
+    BranchTransformStream,
+    ChainedTransformStream,
+    IdentityTransformStream,
+    JsonlOutputStream,
+    NativeRegexEngine,
     PdfInputStream,
+    PyIngestion,
+    TransformStream,
+)
+
+
+class FlagHighValue(TransformStream[dict[str, str], dict[str, str]]):
+    def transform(self, data: dict[str, str]) -> dict[str, str]:
+        return {**data, "priority": "high"}
+
+
+branch = BranchTransformStream(
+    predicate=lambda rec: float(rec["amount"].replace(",", ".")) >= 500.0,
+    left=FlagHighValue(),
+    right=IdentityTransformStream[dict[str, str]](),
+)
+
+transform = ChainedTransformStream.compose(
+    NativeRegexEngine.from_file("rules.toml"),
+    branch,
+)
+
+PyIngestion().process(
+    source="path/to/pdfs",
+    input_stream=PdfInputStream(),
+    transform_stream=transform,
+    output_stream=JsonlOutputStream("results.jsonl"),
+)
+```
+
+### 3. RAG Chunking & Vector Storage
+```python
+from pyingestion import (
     ChunkerTransformStream,
+    PdfInputStream,
+    PyIngestion,
     SqliteVectorOutputStream,
 )
 
-# 1. Load components
-input_stream = PdfInputStream(pages_per_unit=1)
-
-# ChunkerTransformStream splits document text using chunk_size and chunk_overlap,
-# and generates embeddings using the sentence-transformers library.
-transform = ChunkerTransformStream(chunk_size=300, chunk_overlap=50, device="cpu")
-
-# SqliteVectorOutputStream serializes and stores the text chunks, metadata, and embedding vectors in a SQLite DB
-output = SqliteVectorOutputStream(
-    db_path="rag_vector_store.db", table_name="embeddings"
-)
-
-# 2. Run the pipeline
-runner = PyIngestion()
-success = runner.process(
+PyIngestion().process(
     source="path/to/pdfs",
-    input_stream=input_stream,
-    transform_stream=transform,
-    output_stream=output,
+    input_stream=PdfInputStream(pages_per_unit=1),
+    transform_stream=ChunkerTransformStream(chunk_size=300, chunk_overlap=50, device="cpu"),
+    output_stream=SqliteVectorOutputStream(db_path="vector_store.db", table_name="embeddings"),
 )
-```
-
-#### Creating & Injecting a Custom Input Stream
-
-You can supply your own extraction parser format by subclassing the abstract base class `InputStream`:
-
-```python
-from collections.abc import Generator
-from pyingestion import (
-    PyIngestion,
-    InputStream,
-    ExtractionSession,
-    NativeRegexEngine,
-    CsvWriteStream,
-)
-
-
-class CustomTxtInputStream(InputStream[str, str]):
-    def read(
-        self, source: str, session: ExtractionSession | None = None
-    ) -> Generator[str, None, None]:
-        # For a directory: find files, or process directly
-        import glob
-        import os
-
-        files = []
-        if os.path.isdir(source):
-            files = glob.glob(os.path.join(source, "*.txt"))
-        elif os.path.isfile(source) and source.lower().endswith(".txt"):
-            files = [source]
-
-        self.total_units = len(files)
-        self.current_unit_index = 0
-
-        if session:
-            session.start(self.total_units)
-
-        for file_path in files:
-            self.current_unit_index += 1
-            if session:
-                session.start_file(self.current_unit_index, file_path)
-
-            with open(file_path, "r", encoding="utf-8") as f:
-                content = f.read()
-
-            yield content
-
-            if session:
-                session.complete_file(self.current_unit_index)
-
-        if session:
-            session.complete()
-
-
-# Inject it into PyIngestion orchestrator
-input_stream = CustomTxtInputStream()
-transform = NativeRegexEngine.from_file("rules.json")
-output = CsvWriteStream("output.csv")
-
-runner = PyIngestion()
-runner.process(
-    source="path/to/text/files",
-    input_stream=input_stream,
-    transform_stream=transform,
-    output_stream=output,
-)
-```
-
-#### Using Input Stream and Engine Components Directly
-
-To parse files manually and match patterns page-by-page:
-
-```python
-from pyingestion import PdfInputStream, NativeRegexEngine
-
-# 1. Setup the Regex engine with rules in-memory (dictionary)
-regex_rules = {
-    "infraction_id": {
-        "regex": r"Código da Infração:\s*([A-Za-z0-9-]+)",
-        "required": True,
-    },
-    "plate": {"regex": r"Placa:\s*([A-Z]{3}-?\d[A-Z0-9]\d{2})", "required": True},
-}
-engine = NativeRegexEngine(regex_rules)
-
-# Alternatively, load rules from a JSON file path:
-# engine = NativeRegexEngine.from_file("path/to/rules.json")
-
-# 2. Setup the input stream
-input_stream = PdfInputStream(pages_per_unit=1)
-
-# 3. Process files programmatically
-# The input stream yields raw text segments for each page/unit.
-# You then parse it using the engine.
-for raw_text in input_stream.read("path/to/infraction.pdf"):
-    record = engine.transform(raw_text)
-    print("Parsed Record:", record)
 ```
 
 ---
 
-### 2. Command-Line Interface (CLI)
+## Usage as a CLI (`gaia`)
 
-PyIngestion can be executed directly as a global shell command, as a python module run, or as a local script.
+`gaia` uses Click command chaining (`chain=True`). Multiple transform commands are automatically composed via `ChainedTransformStream`, and multiple output commands fan out via `MultiOutputStream`.
+
+### Global Options
+| Option | Description |
+| :--- | :--- |
+| `-s, --source <path>` | Input file or directory path |
+| `-c, --config <file>` | Declarative TOML pipeline configuration file |
+| `-d, --dump <file>` | Dump extracted text of the first unit for inspection |
+| `-t, --test <file>` | Test regex rules against the first unit of a file |
+| `--headless` | Disable TUI: raw text on `-d`, compact JSON on `-t`, clean `stdout` on runs |
+| `--resume` | Resume an interrupted run from `.gaia_resume.json` |
+| `-l, --lang {en,pt}` | Interface language |
+| `--version` | Print version |
+
+### Chainable Subcommands
+- **Inputs**: `pdf-input`, `docx-input`, `ocr-input`, `custom-input --target file.py:Class [--arg k=v]`
+- **Transforms**: `regex-transform -g rules.toml`, `embed-transform`, `custom-transform --target file.py:Class [--arg k=v]`
+- **Outputs**: `csv-output -o out.csv`, `jsonl-output [-o out.jsonl]`, `sqlite-output --db db.sqlite`, `sqlite-vector-output --db vec.db`, `mysql-output --connection uri`, `custom-output --target file.py:Class [--arg k=v]`
+
+### CLI Examples
 
 ```bash
-# 1. As a global command (after package installation)
-pyingestion [options] [command] [command-options] ...
+# 1. Inspect extracted layout of a PDF (headless raw text)
+gaia --headless -d sample.pdf
 
-# 2. As a python module run (from the repository root)
-python -m pyingestion [options] [command] [command-options] ...
+# 2. Test TOML regex rules (compact JSON diagnostics for scripts/AI agents)
+gaia --headless -t sample.pdf regex-transform -g rules.toml
+
+# 3. Interactive TUI run writing to CSV
+gaia --source ./pdfs pdf-input regex-transform -g rules.toml csv-output -o results.csv
+
+# 4. Headless JSONL streaming into jq / UNIX pipes (auto-headless when writing to stdout)
+gaia --source ./pdfs pdf-input regex-transform -g rules.toml jsonl-output | jq .
+
+# 5. Chain multiple transforms (regex + custom .py plugin) and multiple outputs (JSONL + CSV)
+gaia --source ./pdfs \
+  pdf-input \
+  regex-transform -g rules.toml \
+  custom-transform --target ./plugins/normalize.py:NormalizeTransform --arg origin=prod \
+  jsonl-output \
+  csv-output -o backup.csv
+
+# 6. Run from a declarative TOML pipeline file
+gaia --config pipeline.toml
+
+# 7. Resume an interrupted run
+gaia --resume
 ```
 
-#### Options
-* `-s`, `--source` `<path>`: Input source path (file or directory).
-* `-o`, `--output` `<path>`: Custom output file or database path (Default: `output.csv` in your working directory).
-* `-g`, `--regex` `<path>`: Path to a JSON/TOML file containing customized regex extraction rules.
-* `-r`, `--recursive`: Search for files recursively within subdirectories.
-* `--resume`: Resume processing using checkpoint data from `.gaia_resume.json` in the current directory (does not require `--source`).
-* `-t`, `--test` `<file_path>`: Test your regex rules on the first page of the provided file.
-* `-p`, `--pages-per-unit` `<int>`: The number of pages/chunks grouped together as a single block for extraction matching (Default: `1`).
-* `-l`, `--lang` `{"en", "pt"}`: Force the interface language to English or Portuguese (Default: `en`).
-* `--type` `{"pdf", "docx", "ocr"}`: Define the built-in parser type to use (Default: `pdf`).
-* `--to` `{"csv", "sqlite", "mysql"}`: Force output destination type (Default: `csv`).
+---
 
-#### Examples
+## TOML Configuration Formats
 
-* **Basic processing run**:
-  ```bash
-  pyingestion --source /path/to/pdfs -g rules.json
-  ```
+### 1. Regex Rules (`rules.toml`)
+Rules are evaluated **sequentially** from top to bottom in document order (`pos` advances on each match). Use TOML literal strings (`'...'`) to avoid double-escaping backslashes.
 
-* **Resume an interrupted run**:
-  ```bash
-  pyingestion --resume
-  ```
-
-* **Test matching logic on a single file**:
-  ```bash
-  pyingestion -t sample.pdf -g rules.json
-  ```
-
-* **Run RAG embedding and ingestion via CLI Chaining**:
-  ```bash
-  pyingestion --source /path/to/pdfs pdf-input embed-transform --chunk-size 300 --chunk-overlap 50 --device cpu sqlite-vector-output --db vector_store.db
-  ```
-
-#### Configuration Files Layout
-
-You can configure options and pipelines declaratively using a JSON or TOML file via the `-c` or `--config` parameter.
-
-##### 1. Basic Configuration Format (Root level or [config] section)
-To declare basic CLI options:
 ```toml
-# config.toml
-input_dir = "poc/pdfs"
-output = "poc/resultados.csv"
-regex = "poc/rules.toml"
-to = "csv"
-```
-Or under a `[config]` section:
-```toml
-# config.toml
-[config]
-input_dir = "poc/pdfs"
-output = "poc/resultados.csv"
-regex = "poc/rules.toml"
+[issue_date]
+regex = 'Issue Date:\s*(?P<issue_date>\d{2}/\d{2}/\d{4})'
+required = true
+description = "Document issue date"
+
+[vehicle]
+regex = 'Vehicle:\s*(?P<vehicle>.*?)\s{2,}Plate'
+required = false
+default = ""
+flags = ["IGNORECASE"]
 ```
 
-##### 2. Advanced Declarative Pipelines
-To define inputs, transforms, and outputs dynamically:
+### 2. Declarative Pipeline (`pipeline.toml`)
 ```toml
-# pipeline.toml
-input_dir = "poc/pdfs"
+source = "docs/pdfs"
 
 [input]
 type = "pdf"
-pages_per_unit = 2
-
-[transform]
-type = "regex"
-config_file = "rules.toml"
-
-[output]
-type = "sqlite"
-db_path = "records.db"
-table_name = "pdf_records"
-```
-
-##### 3. RAG Declarative Ingestion Pipeline
-To configure the document chunking, embedding, and vector database flow via a TOML config file:
-```toml
-# rag_pipeline.toml
-input_dir = "poc/pdfs"
-
-[input]
-type = "pdf"
-
-[transform]
-type = "embed"
-chunk_size = 300
-chunk_overlap = 50
-device = "cpu"
-
-[output]
-type = "sqlite-vector"
-db_path = "vector_store.db"
-table_name = "embeddings"
-```
-You can also define multiple transforms and outputs (e.g. to write to both CSV and SQLite):
-```toml
-# multi_pipeline.toml
-input_dir = "poc/pdfs"
-
-[input]
-type = "pdf"
+pages_per_unit = 1
+recursive = false
 
 [[transform]]
 type = "regex"
 config_file = "rules.toml"
 
+[[transform]]
+type = "custom"
+target = "plugins/normalize.py:NormalizeTransform"
+origin = "prod"
+
 [[output]]
 type = "sqlite"
 db_path = "records.db"
-table_name = "invoices"
+table_name = "documents"
 
 [[output]]
-type = "csv"
-path = "backup.csv"
+type = "jsonl"
 ```
 
-##### 4. Regex Extraction Rules (`rules.toml`)
-Extraction rules can be defined using TOML (or JSON) format. Each section defines a field to extract, its regular expression pattern (optionally using a named capture group matching the section name), and whether the field is required for a successful extraction.
+### 3. Writing a Local `.py` Custom Plugin
+Subclass `InputStream`, `TransformStream`, or `OutputStream` (or expose a factory function `def create(cfg: dict) -> ...`):
 
-Here are two examples translated from `poc/rules.toml`:
+```python
+# plugins/normalize.py
+from pyingestion import TransformStream
 
-**Example 1: Required date field**
-```toml
-[issue_date]
-regex = 'Issue Date:\s*(?P<issue_date>\d{2}/\d{2}/\d{4})'
-required = true
-```
 
-**Example 2: Optional text field**
-```toml
-[vehicle]
-regex = 'Vehicle:\s*(?P<vehicle>.*?)\s{2,}Plate'
-required = false
+class NormalizeTransform(TransformStream[dict[str, str], dict[str, object]]):
+    def __init__(self, origin: str = "default"):
+        self.origin = origin
+
+    def transform(self, data: dict[str, str]) -> dict[str, object]:
+        return {**data, "origin": self.origin}
 ```
 
 ---
 
-## 🧪 Testing and Tools
+## Development & Quality Checks
 
-### Running the Test Suite
-The unit and integration tests validate CLI logic, parser fallbacks, observers, and settings parsing.
 ```bash
-./tools/linux/run_tests.sh
-```
+# Run test suite with coverage (configured in pyproject.toml)
+pytest -v --cov --cov-report=term-missing
 
-### Compiling Localization Catalogs
-To re-compile updated translation dictionary catalogs (`.po`) to gettext binary files (`.mo`):
-```bash
+# Static type checking (strict generic stream checks)
+mypy pyingestion gaia tests
+
+# Linting & formatting
+ruff check .
+ruff format --check .
+
+# Recompile i18n .po -> .mo catalogs
 ./tools/linux/compile_locales.sh
 ```
+
+---
+
+## Documentation for AI Agents & LLMs
+
+- **[AGENTS.md](AGENTS.md)** — Complete operational guide for AI agents using `gaia`/`pyingestion` (including the inspect → write TOML → headless test → stream/plugin workflow) and contributing to this repository.
+- **[llms.txt](llms.txt)** — Compact LLM-friendly index of entrypoints, commands, and APIs.
+- **[context.md](context.md)** — Architectural principles and engineering guidelines for contributors.
