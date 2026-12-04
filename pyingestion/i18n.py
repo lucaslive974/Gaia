@@ -1,3 +1,4 @@
+import gettext
 import os
 from enum import Enum
 
@@ -34,11 +35,11 @@ def get_system_lang() -> Language:
 
 
 _current_lang = get_system_lang()
-_translations = {}
+_translations: dict[Language, gettext.NullTranslations | dict[str, str]] = {}
 
 
 def load_po_file(filepath: str) -> dict[str, str]:
-    trans = {}
+    trans: dict[str, str] = {}
     if not os.path.exists(filepath):
         return trans
 
@@ -80,7 +81,6 @@ def load_po_file(filepath: str) -> dict[str, str]:
 
 def init_i18n():
     global _translations
-    import gettext
 
     locale_dir = os.path.join(os.path.dirname(__file__), "locale")
 

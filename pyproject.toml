@@ -36,7 +36,8 @@ include = ["pyingestion*"]
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
-    "ruff"
+    "ruff",
+    "mypy>=1.10.0",
 ]
 rag = [
     "sentence-transformers>=3.0.0",
@@ -71,3 +72,10 @@ ignore = [
 # Keep formatting consistent
 quote-style = "double"
 indent-style = "space"
+
+[tool.mypy]
+python_version = "3.11"
+
+[[tool.mypy.overrides]]
+module = ["pymysql.*", "pytesseract.*", "sentence_transformers.*"]
+ignore_missing_imports = true

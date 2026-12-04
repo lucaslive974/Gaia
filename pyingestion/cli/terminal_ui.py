@@ -1,5 +1,6 @@
 import os
 import sys
+from types import ModuleType
 from typing import cast
 
 from rich.console import Console, Group
@@ -10,13 +11,14 @@ from rich.table import Table
 
 from pyingestion.i18n import Language, _, get_lang
 
+select: ModuleType | None
+termios: ModuleType | None
 try:
     import select
     import termios
 except ImportError:
     termios = None
     select = None
-    tty = None
 
 
 class TerminalManager:
@@ -65,7 +67,7 @@ class ConsoleObserver:
     def __init__(self, console: Console, progress: Progress):
         self.console = console
         self.progress = progress
-        self.live = None
+        self.live: Live | None = None
         self.total_files = 0
         self.file_index = 0
         self.current_file_name = "Nenhum"
