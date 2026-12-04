@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from typing import Any, Generic, overload
 
 from pyingestion.core.session import ExtractionSession
@@ -41,6 +41,38 @@ class TransformStream(Generic[T_in_contra, T_out_co]):
 
     def transform(self, data: T_in_contra) -> T_out_co:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError
+
+
+class IdentityTransformStream(TransformStream[T_a, T_a]):
+    """Pass-through transform that forwards items unchanged."""
+
+    def transform(self, data: T_a) -> T_a:
+        return data
+
+
+class BranchTransformStream(TransformStream[T_in_contra, T_out_co]):
+    """
+    Binary conditional transform node: evaluates ``predicate(data)`` and routes
+    to ``left`` when True or ``right`` when False. Either side can be another
+    BranchTransformStream or ChainedTransformStream to form a decision tree.
+    """
+
+    def __init__(
+        self,
+        predicate: Callable[[T_in_contra], bool],
+        left: TransformStream[T_in_contra, T_out_co],
+        right: TransformStream[T_in_contra, T_out_co],
+    ):
+        self.predicate = predicate
+        self.left = left
+        self.right = right
+        self.input_type = left.input_type
+        self.output_type = left.output_type
+
+    def transform(self, data: T_in_contra) -> T_out_co:
+        if self.predicate(data):
+            return self.left.transform(data)
+        return self.right.transform(data)
 
 
 class ParallelTransformStream(TransformStream[T_in_contra, dict[str, T_val]]):
