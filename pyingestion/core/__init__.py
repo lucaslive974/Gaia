@@ -1,7 +1,9 @@
 from pyingestion.core.engine import PyIngestion
 from pyingestion.core.events import EventBus, PipelineEvents
 from pyingestion.core.ports import (
+    BranchTransformStream,
     ChainedTransformStream,
+    IdentityTransformStream,
     InputStream,
     MultiOutputStream,
     OutputStream,
@@ -20,6 +22,8 @@ __all__ = [
     "NoOpExtractionSession",
     "InputStream",
     "TransformStream",
+    "IdentityTransformStream",
+    "BranchTransformStream",
     "ParallelTransformStream",
     "ChainedTransformStream",
     "RegexEngine",

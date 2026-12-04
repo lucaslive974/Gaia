@@ -7,7 +7,9 @@ from pyingestion.adapters.outputs import DefaultOutputStream
 from pyingestion.core.engine import PyIngestion
 from pyingestion.core.events import EventBus, PipelineEvents
 from pyingestion.core.ports import (
+    BranchTransformStream,
     ChainedTransformStream,
+    IdentityTransformStream,
     InputStream,
     MultiOutputStream,
     OutputStream,
@@ -102,6 +104,50 @@ def test_multi_output_stream_writes_to_all_targets() -> None:
 
     assert list(out1) == [{"k": "v1"}, {"k": "v2"}]
     assert list(out2) == [{"k": "v1"}, {"k": "v2"}]
+
+
+def test_branch_transform_stream_nested_decision_tree() -> None:
+    def is_long(text: str) -> bool:
+        return len(text) > 3
+
+    def starts_with_g(text: str) -> bool:
+        return text.startswith("g")
+
+    # Tree:
+    #   if len > 3:
+    #       if starts with 'g': upper -> {"bucket": ...}
+    #       else: identity -> {"bucket": ...}
+    #   else:
+    #       {"short": ...}
+    left_subtree = BranchTransformStream(
+        predicate=starts_with_g,
+        left=ChainedTransformStream.compose(_UpperTransform(), _KeyTransform("bucket")),
+        right=ChainedTransformStream.compose(
+            IdentityTransformStream[str](), _KeyTransform("bucket")
+        ),
+    )
+    root_branch = BranchTransformStream(
+        predicate=is_long,
+        left=left_subtree,
+        right=_KeyTransform("short"),
+    )
+
+    out = DefaultOutputStream()
+    runner = PyIngestion()
+    ok = runner.process(
+        source=["hi", "python", "ok", "gaia"],
+        input_stream=_ListInputStream(),
+        transform_stream=root_branch,
+        output_stream=out,
+    )
+
+    assert ok is True
+    assert list(out) == [
+        {"short": "hi"},
+        {"bucket": "python"},
+        {"short": "ok"},
+        {"bucket": "GAIA"},
+    ]
 
 
 # --- PyIngestion Engine ---

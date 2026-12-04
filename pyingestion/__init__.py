@@ -22,9 +22,11 @@ from pyingestion.adapters import (
     load_custom_stream,
 )
 from pyingestion.core import (
+    BranchTransformStream,
     ChainedTransformStream,
     EventBus,
     ExtractionSession,
+    IdentityTransformStream,
     InputStream,
     MultiOutputStream,
     NoOpExtractionSession,
@@ -49,6 +51,8 @@ __all__ = [
     "DocxInputStream",
     "OcrInputStream",
     "TransformStream",
+    "IdentityTransformStream",
+    "BranchTransformStream",
     "ParallelTransformStream",
     "ChainedTransformStream",
     "RegexEngine",
