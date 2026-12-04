@@ -210,3 +210,111 @@ def test_cli_jsonl_output_runs_headless_and_streams_stdout(tmp_path, temp_file_f
         {"title": "Doc-01"},
         {"title": "Doc-02"},
     ]
+
+
+def test_cli_headless_dump_mode_outputs_raw_text(tmp_path):
+    pdf_file = tmp_path / "sample.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4 dummy")
+
+    mock_reader = MagicMock()
+    page1 = MagicMock()
+    page1.extract_text.return_value = "Raw Page Content 123"
+    mock_reader.pages = [page1]
+
+    runner = CliRunner()
+    with (
+        patch("pyingestion.adapters.inputs.pdf.PdfReader", return_value=mock_reader),
+        patch("gaia.terminal_ui.run_dump_mode") as mock_dump_ui,
+    ):
+        result = runner.invoke(cli, ["--headless", "-d", str(pdf_file)])
+
+    assert result.exit_code == 0
+    mock_dump_ui.assert_not_called()
+    assert result.output == "Raw Page Content 123\n"
+
+
+def test_cli_headless_test_mode_outputs_compact_json(tmp_path, temp_file_factory):
+    import json
+
+    pdf_file = tmp_path / "sample.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4 dummy")
+    rules_file = temp_file_factory(
+        "rules.toml",
+        "[title]\nregex = 'Title:\\s*(\\S+)'\nrequired = true\n"
+        "[opt]\nregex = 'Opt:\\s*(\\S+)'\nrequired = false\n",
+    )
+
+    mock_reader = MagicMock()
+    page1 = MagicMock()
+    page1.extract_text.return_value = "Title: Doc-99"
+    mock_reader.pages = [page1]
+
+    runner = CliRunner()
+    with (
+        patch("pyingestion.adapters.inputs.pdf.PdfReader", return_value=mock_reader),
+        patch("gaia.terminal_ui.run_test_mode") as mock_test_ui,
+    ):
+        result = runner.invoke(
+            cli,
+            [
+                "--headless",
+                "-t",
+                str(pdf_file),
+                "regex-transform",
+                "-g",
+                rules_file,
+            ],
+        )
+
+    assert result.exit_code == 0
+    mock_test_ui.assert_not_called()
+    payload = json.loads(result.output)
+    assert payload["ok"] is True
+    assert payload["missing_required"] == []
+    assert payload["fields"]["title"] == {
+        "matched": True,
+        "required": True,
+        "value": "Doc-99",
+    }
+    assert payload["fields"]["opt"] == {
+        "matched": False,
+        "required": False,
+        "value": "",
+    }
+
+
+def test_cli_headless_test_mode_missing_required_exits_nonzero(
+    tmp_path, temp_file_factory
+):
+    import json
+
+    pdf_file = tmp_path / "sample.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4 dummy")
+    rules_file = temp_file_factory(
+        "rules.toml",
+        "[title]\nregex = 'Title:\\s*(\\S+)'\nrequired = true\n",
+    )
+
+    mock_reader = MagicMock()
+    page1 = MagicMock()
+    page1.extract_text.return_value = "No matching fields here"
+    mock_reader.pages = [page1]
+
+    runner = CliRunner()
+    with patch("pyingestion.adapters.inputs.pdf.PdfReader", return_value=mock_reader):
+        result = runner.invoke(
+            cli,
+            [
+                "--headless",
+                "-t",
+                str(pdf_file),
+                "regex-transform",
+                "-g",
+                rules_file,
+            ],
+        )
+
+    assert result.exit_code == 1
+    payload = json.loads(result.output)
+    assert payload["ok"] is False
+    assert payload["missing_required"] == ["title"]
