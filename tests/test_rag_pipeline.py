@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import sqlite3
@@ -19,8 +20,16 @@ from pyingestion.config_models import PipelineConfig
 from pyingestion.input_stream import InputStream
 from pyingestion.rag_streams import ChunkerTransformStream, SqliteVectorOutputStream
 
+HAS_SENTENCE_TRANSFORMERS = (
+    importlib.util.find_spec("sentence_transformers") is not None
+)
+requires_sentence_transformers = pytest.mark.skipif(
+    not HAS_SENTENCE_TRANSFORMERS,
+    reason="Optional dependency 'sentence-transformers' ([rag]) is not installed.",
+)
 
-@pytest.fixture(autouse=True)
+
+@pytest.fixture
 def mock_sentence_transformers():
     # Mock SentenceTransformer class to avoid loading the real model and downloading weights during tests
     with patch("sentence_transformers.SentenceTransformer") as mock_class:
@@ -30,6 +39,8 @@ def mock_sentence_transformers():
         yield mock_class
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_chunker_transform_stream_logic() -> None:
     # Test text chunker with default embedder (which is mocked to return [0.1]*384)
     text = "abcdefghij"  # 10 chars
@@ -98,6 +109,8 @@ def test_sqlite_vector_output_stream(tmp_path: Path) -> None:
         conn.close()
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_rag_pipeline_builder_integration() -> None:
     # Test configuring RAG pipeline from a dict/pydantic config
     config_dict = {
@@ -122,6 +135,8 @@ def test_rag_pipeline_builder_integration() -> None:
     assert output_stream.table_name == "custom_chunks"
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_transform_stream_factory() -> None:
     from pyingestion.transform_stream import TransformStreamFactory, TransformStreamType
 
@@ -163,6 +178,8 @@ def test_rag_pipeline_builder_default_and_string_config() -> None:
     assert output_stream_default.db_path == "vector_store.db"
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_cli_rag_integration(
     temp_file_factory: Callable[[str, str | dict[str, object], bool], str],
 ) -> None:
@@ -205,6 +222,8 @@ def test_cli_rag_integration(
         assert output_stream.table_name == "cli_chunks"
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_full_rag_pipeline_execution(tmp_path: Path) -> None:
     # Test orchestrator running with chunker and sqlite-vector
     db_path = os.path.join(tmp_path, "pipeline_execution.db")
@@ -263,6 +282,8 @@ def test_chunker_transform_stream_production_path_missing_dependency() -> None:
         assert "The 'sentence-transformers' package is required" in str(exc_info.value)
 
 
+@requires_sentence_transformers
+@pytest.mark.usefixtures("mock_sentence_transformers")
 def test_cli_embed_transform_command() -> None:
     runner = CliRunner()
     with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
