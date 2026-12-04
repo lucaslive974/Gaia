@@ -48,6 +48,30 @@ Because `pyingestion` is built on generic `InputStream → TransformStream → O
 
 ---
 
+## Pipeline Architecture (Linear, Trees & DAGs)
+
+Every pipeline is built by composing three generic, variance-checked ports — `InputStream`, `TransformStream`, and `OutputStream`. While the **`gaia` CLI** focuses on ergonomic linear pipelines (`Input → Transform* → Output*`), the **`pyingestion` Python API** lets you compose arbitrary **Directed Acyclic Graphs (DAGs)** and conditional **decision trees** by combining four pure built-in composers:
+
+- **`ChainedTransformStream`** — Sequential composition (`T1 → T2 → T3`), type-checked at compile time via `.compose(...)`.
+- **`ParallelTransformStream`** — Runs multiple transforms on the same unit and merges their dict outputs (`T → [T_a, T_b] → merged dict`).
+- **`BranchTransformStream`** — Binary conditional router (`predicate(data)` → `left` or `right`). Either branch can itself be a `ChainedTransformStream`, another nested `BranchTransformStream`, or `IdentityTransformStream` (pass-through).
+- **`MultiOutputStream`** — Unconditional fan-out to multiple sinks (e.g., live `JsonlOutputStream` + `CsvWriteStream` / `SqliteOutputStream`).
+
+```mermaid
+flowchart LR
+    In["InputStream (PDF / DOCX / OCR / Custom)"] --> Chain["ChainedTransformStream"]
+    Chain --> Par["ParallelTransformStream (Merge)"]
+    Par --> Branch{"BranchTransformStream (predicate)"}
+    Branch -- "True" --> Left["Left Transform / Nested Branch"]
+    Branch -- "False" --> Right["Right Transform / IdentityTransformStream"]
+    Left --> Multi["MultiOutputStream (Fan-Out)"]
+    Right --> Multi
+    Multi --> Out1["JsonlOutputStream (stdout / file)"]
+    Multi --> Out2["CsvWriteStream / SqliteOutputStream"]
+```
+
+---
+
 ## Project Structure
 
 ```text
