@@ -230,7 +230,7 @@ def test_full_rag_pipeline_execution(tmp_path: Path) -> None:
 
     from collections.abc import Generator
 
-    from pyingestion.extraction_session import ExtractionSession
+    from pyingestion.core.session import ExtractionSession
 
     # Mocking input stream that yields paragraphs
     class DummyInputStream(InputStream[str, str]):

@@ -1,4 +1,4 @@
-from pyingestion.observer import EventBus, PipelineEvents
+from pyingestion.core.events import EventBus, PipelineEvents
 
 
 def test_event_bus_pub_sub():

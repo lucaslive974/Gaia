@@ -2,45 +2,43 @@
 PyIngestion (Codename: Gaia)
 """
 
-from pyingestion.extraction_session import (
+from pyingestion.core import (
+    ChainedTransformStream,
+    EventBus,
     ExtractionSession,
-    FileExtractionSession,
-    NoOpExtractionSession,
-)
-from pyingestion.input_stream import (
-    FileInputStream,
     InputStream,
+    MultiOutputStream,
+    NoOpExtractionSession,
+    OutputStream,
+    ParallelTransformStream,
+    PipelineEvents,
+    PyIngestion,
+    RegexEngine,
+    T_in,
+    T_out,
+    T_source,
+    TransformStream,
 )
+from pyingestion.extraction_session import FileExtractionSession
+from pyingestion.input_stream import FileInputStream
 from pyingestion.input_streams import (
     DocxInputStream,
     InputStreamFactory,
     OcrInputStream,
     PdfInputStream,
 )
-from pyingestion.observer import (
-    EventBus,
-    PipelineEvents,
-)
 from pyingestion.output_stream import (
     CsvWriteStream,
     DefaultOutputStream,
-    MultiOutputStream,
     MysqlOutputStream,
-    OutputStream,
     SqliteOutputStream,
 )
-from pyingestion.pyingestion import PyIngestion
 from pyingestion.rag_streams import ChunkerTransformStream, SqliteVectorOutputStream
 from pyingestion.transform_stream import (
-    ChainedTransformStream,
     NativeRegexEngine,
-    ParallelTransformStream,
-    RegexEngine,
-    TransformStream,
     TransformStreamFactory,
     TransformStreamType,
 )
-from pyingestion.types import T_in, T_out, T_source
 
 # Codename for reference
 Gaia = PyIngestion

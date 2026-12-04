@@ -1,13 +1,14 @@
 import json
 import os
 import re
-from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from enum import Enum
-from typing import Any, Generic, TypedDict, TypeVar, cast
+from typing import Any, TypedDict, cast
 
-T_in = TypeVar("T_in", contravariant=True)
-T_out = TypeVar("T_out", covariant=True)
+from pyingestion.core.ports import (
+    RegexEngine,
+    TransformStream,
+)
 
 
 class PatternConfig(TypedDict):
@@ -17,62 +18,6 @@ class PatternConfig(TypedDict):
     default: str
     flags: list[str]
     description: str
-
-
-class TransformStream(Generic[T_in, T_out]):
-    input_type: type[T_in] = cast(type[T_in], object)
-    output_type: type[T_out] = cast(type[T_out], object)
-
-    def transform(self, data: T_in) -> T_out:  # pyright: ignore[reportUnusedParameter]
-        raise NotImplementedError
-
-
-class ParallelTransformStream(TransformStream[T_in, dict[str, object]]):
-    input_type: type[T_in] = cast(type[T_in], object)
-    output_type: type[dict[str, object]] = cast(type[dict[str, object]], dict)
-
-    def __init__(self, transforms: list[TransformStream[T_in, dict[str, object]]]):
-        self.transforms = transforms
-        if transforms:
-            self.input_type = transforms[0].input_type
-
-    def transform(self, data: T_in) -> dict[str, object]:
-        result: dict[str, object] = {}
-        for transform in self.transforms:
-            res = transform.transform(data)
-            if isinstance(res, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
-                result.update(res)
-        return result
-
-
-class ChainedTransformStream(TransformStream[object, object]):
-    def __init__(self, transforms: list[TransformStream[object, object]]):
-        self.transforms = transforms
-        if transforms:
-            self.input_type = transforms[0].input_type
-            self.output_type = transforms[-1].output_type
-
-    def transform(self, data: object) -> object:
-        current = data
-        for transform in self.transforms:
-            current = transform.transform(current)
-        return current
-
-
-class RegexEngine(TransformStream[str, dict[str, str]], ABC):
-    @abstractmethod
-    def parse(self, text: str) -> dict[str, str]:
-        """
-        Parses text sequentially using compiled patterns.
-        Raises ValueError if a required pattern is not matched.
-        """
-
-    @abstractmethod
-    def parse_test(self, text: str) -> tuple[dict[str, str], dict[str, bool]]:
-        """
-        Parses text sequentially using compiled patterns for testing/debugging.
-        Does not raise ValueError, returns parsed fields and matched status.
-        """
 
 
 class NativeRegexEngine(RegexEngine):

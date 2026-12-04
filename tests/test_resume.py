@@ -4,8 +4,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from pyingestion.extraction_session import ExtractionSession, FileExtractionSession
-from pyingestion.pyingestion import PyIngestion
+from pyingestion.core.engine import PyIngestion
+from pyingestion.core.session import ExtractionSession
+from pyingestion.extraction_session import FileExtractionSession
 
 
 class TestResumeSession:

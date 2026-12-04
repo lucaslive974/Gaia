@@ -332,7 +332,7 @@ def run_with_ui(source, input_stream, transform_stream, output_stream, resume=Fa
                     session.output_file = output_stream.get_path()
                 session.input_dir = source
 
-            from pyingestion.observer import PipelineEvents
+            from pyingestion.core.events import PipelineEvents
 
             session.bus.on(PipelineEvents.EXTRACTION_STARTED, observer.on_start)
             session.bus.on(PipelineEvents.FILE_STARTED, observer.on_file_start)

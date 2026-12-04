@@ -4,9 +4,13 @@ from typing import Any, cast
 import click
 
 from pyingestion.config_models import OutputConfig, PipelineConfig, TransformConfig
-from pyingestion.input_stream import InputStream
-from pyingestion.output_stream import OutputStream
-from pyingestion.transform_stream import TransformStream
+from pyingestion.core.ports import (
+    ChainedTransformStream,
+    InputStream,
+    MultiOutputStream,
+    OutputStream,
+    TransformStream,
+)
 
 
 def load_config_file(file_path: str) -> dict[str, object]:
@@ -48,10 +52,7 @@ def build_input_stream_from_config(
 def build_transform_stream_from_config(
     config_data: object,
 ) -> TransformStream[Any, Any]:  # pyright: ignore[reportExplicitAny]
-    from pyingestion.transform_stream import (
-        ChainedTransformStream,
-        TransformStreamFactory,
-    )
+    from pyingestion.transform_stream import TransformStreamFactory
 
     if not isinstance(config_data, PipelineConfig):
         try:
@@ -93,7 +94,7 @@ def build_transform_stream_from_config(
 def build_output_stream_from_config(
     config_data: object,
 ) -> OutputStream[Any]:  # pyright: ignore[reportExplicitAny]
-    from pyingestion.output_stream import MultiOutputStream, OutputStreamFactory
+    from pyingestion.output_stream import OutputStreamFactory
 
     if not isinstance(config_data, PipelineConfig):
         try:
