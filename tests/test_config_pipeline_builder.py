@@ -9,8 +9,8 @@ from pyingestion.core.ports import InputStream
 
 def test_config_pipeline_builder_parsing(temp_file_factory):
     # Prepare dummy regex rules file
-    rules_data = {"title": {"regex": r"Title:\s*(.*)", "required": True}}
-    rules_file = temp_file_factory("rules.json", rules_data, is_json=True)
+    rules_toml = "[title]\nregex = 'Title:\\s*(.*)'\nrequired = true\n"
+    rules_file = temp_file_factory("rules.toml", rules_toml)
 
     toml_content = f"""
     input_dir = "/toml/input"

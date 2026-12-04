@@ -7,9 +7,7 @@ from pyingestion.core.engine import PyIngestion
 
 
 def test_main_execution_flow_to_ui(temp_file_factory):
-    rules_file = temp_file_factory(
-        "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
-    )
+    rules_file = temp_file_factory("rules.toml", '[invoice_title]\nregex = ".*"\n')
     runner = CliRunner()
     with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
@@ -38,9 +36,7 @@ def test_main_execution_flow_to_dump():
 
 
 def test_main_execution_flow_to_test(temp_file_factory):
-    rules_file = temp_file_factory(
-        "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
-    )
+    rules_file = temp_file_factory("rules.toml", '[invoice_title]\nregex = ".*"\n')
     runner = CliRunner()
     with patch("gaia.terminal_ui.run_test_mode") as mock_run_test:
         result = runner.invoke(

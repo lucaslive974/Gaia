@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import click
@@ -20,13 +19,13 @@ from pyingestion.adapters.transforms import NativeRegexEngine
 from pyingestion.core.ports import ChainedTransformStream, MultiOutputStream
 
 
-def test_load_config_file_json_and_error(tmp_path: Path) -> None:
-    json_cfg = tmp_path / "config.json"
-    json_cfg.write_text(json.dumps({"input_dir": "/data"}), encoding="utf-8")
-    assert load_config_file(str(json_cfg)) == {"input_dir": "/data"}
+def test_load_config_file_toml_and_error(tmp_path: Path) -> None:
+    toml_cfg = tmp_path / "config.toml"
+    toml_cfg.write_text('input_dir = "/data"\n', encoding="utf-8")
+    assert load_config_file(str(toml_cfg)) == {"input_dir": "/data"}
 
-    bad_cfg = tmp_path / "broken.json"
-    bad_cfg.write_text("{invalid json", encoding="utf-8")
+    bad_cfg = tmp_path / "broken.toml"
+    bad_cfg.write_text("[invalid toml", encoding="utf-8")
     with pytest.raises(click.ClickException, match="Error loading config file"):
         load_config_file(str(bad_cfg))
 
@@ -47,9 +46,9 @@ def test_build_input_stream_from_config_dict_and_error() -> None:
 
 
 def test_build_transform_stream_from_config_variants(tmp_path: Path) -> None:
-    rules_file = tmp_path / "rules.json"
+    rules_file = tmp_path / "rules.toml"
     rules_file.write_text(
-        json.dumps({"code": {"regex": r"CODE:\s*(\w+)", "required": True}}),
+        "[code]\nregex = 'CODE:\\s*(\\w+)'\nrequired = true\n",
         encoding="utf-8",
     )
 

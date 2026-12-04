@@ -54,7 +54,7 @@ python_files = ["test_*.py"]
 # Standardize line length to match modern Python practices (default is 88)
 line-length = 88
 # Set the target version to match your pyproject.toml requires-python
-target-version = "py310" 
+target-version = "py311"
 
 [tool.ruff.lint]
 # Enable standard linting rules:

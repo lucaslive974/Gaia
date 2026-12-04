@@ -1,4 +1,4 @@
-import os
+import tomllib
 from typing import Any, cast
 
 import click
@@ -14,18 +14,9 @@ from pyingestion.core.ports import (
 
 
 def load_config_file(file_path: str) -> dict[str, object]:
-    import json
-
-    import tomllib
-
-    ext = os.path.splitext(file_path)[1].lower()
     try:
-        if ext == ".toml":
-            with open(file_path, "rb") as f:
-                return cast(dict[str, object], tomllib.load(f))
-        else:
-            with open(file_path, "r", encoding="utf-8") as f:
-                return cast(dict[str, object], json.load(f))
+        with open(file_path, "rb") as f:
+            return cast(dict[str, object], tomllib.load(f))
     except Exception as e:
         raise click.ClickException(f"Error loading config file: {e}")
 
