@@ -2,13 +2,19 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class InputConfig(BaseModel):
+    model_config = {"extra": "allow"}
+
     type: str = "pdf"
+    target: str | None = None
     pages_per_unit: int = Field(default=1, ge=1)
     recursive: bool = False
 
 
 class TransformConfig(BaseModel):
+    model_config = {"extra": "allow"}
+
     type: str = "regex"
+    target: str | None = None
     config_file: str | None = None
     rules_file: str | None = None
     chunk_size: int = 500
@@ -27,7 +33,10 @@ class TransformConfig(BaseModel):
 
 
 class OutputConfig(BaseModel):
+    model_config = {"extra": "allow"}
+
     type: str = "csv"
+    target: str | None = None
     path: str | None = None
     db_path: str | None = None
     connection: str | None = None

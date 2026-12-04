@@ -33,6 +33,22 @@ def build_input_stream_from_config(
             raise click.UsageError(f"Input configuration error: {e}")
 
     input_config = config_data.input
+    if input_config.type.lower() == "custom":
+        from pyingestion.adapters.plugin_loader import load_custom_stream
+
+        if not input_config.target:
+            raise click.UsageError(
+                "Custom input requires 'target' (format: 'path/to/file.py:ClassName')."
+            )
+        try:
+            return load_custom_stream(
+                input_config.target,
+                InputStream,  # type: ignore[type-abstract]
+                input_config.model_dump(exclude_unset=True),
+            )
+        except Exception as e:
+            raise click.UsageError(f"Custom input error: {e}")
+
     return InputStreamFactory.create(
         input_config.type,
         input_config.pages_per_unit,
@@ -67,6 +83,21 @@ def build_transform_stream_from_config(
         item: TransformConfig,
     ) -> TransformStream[Any, Any]:  # pyright: ignore[reportExplicitAny]
         t_type = item.type
+        if t_type.lower() == "custom":
+            from pyingestion.adapters.plugin_loader import load_custom_stream
+
+            if not item.target:
+                raise click.UsageError(
+                    "Custom transform requires 'target' (format: 'path/to/file.py:ClassName')."
+                )
+            try:
+                return load_custom_stream(
+                    item.target,
+                    TransformStream,
+                    item.model_dump(exclude_unset=True),
+                )
+            except Exception as e:
+                raise click.UsageError(f"Custom transform error: {e}")
         cfg = item.model_dump(exclude_none=True)
         try:
             return TransformStreamFactory.create(t_type, cfg)
@@ -128,6 +159,21 @@ def build_output_stream_from_config(
         item: OutputConfig,
     ) -> OutputStream[Any]:  # pyright: ignore[reportExplicitAny]
         out_type = item.type
+        if out_type.lower() == "custom":
+            from pyingestion.adapters.plugin_loader import load_custom_stream
+
+            if not item.target:
+                raise click.UsageError(
+                    "Custom output requires 'target' (format: 'path/to/file.py:ClassName')."
+                )
+            try:
+                return load_custom_stream(
+                    item.target,
+                    OutputStream,
+                    item.model_dump(exclude_unset=True),
+                )
+            except Exception as e:
+                raise click.UsageError(f"Custom output error: {e}")
         cfg = item.model_dump(exclude_none=True)
         if out_type == "sqlite-vector":
             from pyingestion.adapters.outputs import SqliteVectorOutputStream

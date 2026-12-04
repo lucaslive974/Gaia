@@ -16,6 +16,7 @@ from pyingestion.adapters.outputs import (
     SqliteOutputStream,
     SqliteVectorOutputStream,
 )
+from pyingestion.adapters.plugin_loader import load_custom_stream
 from pyingestion.adapters.session import FileExtractionSession
 from pyingestion.adapters.transforms import (
     ChunkerTransformStream,
@@ -46,4 +47,5 @@ __all__ = [
     "OutputStreamType",
     "OutputStreamFactory",
     "FileExtractionSession",
+    "load_custom_stream",
 ]
