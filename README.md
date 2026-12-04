@@ -34,6 +34,20 @@
 
 ---
 
+## Use Cases & Pipeline Patterns
+
+Because `pyingestion` is built on generic `InputStream → TransformStream → OutputStream` ports with custom `.py` plugin support, it adapts to far more than just PDF-to-CSV:
+
+| Workflow | Input | Transform(s) | Output |
+| :--- | :--- | :--- | :--- |
+| **Document ETL** (invoices, receipts, fines, forms) | `PdfInputStream` / `DocxInputStream` / `OcrInputStream` | `NativeRegexEngine` → custom normalization plugin | `CsvWriteStream` / `SqliteOutputStream` / `MysqlOutputStream` |
+| **RAG Ingestion** (semantic search & LLM knowledge bases) | `PdfInputStream` / `DocxInputStream` | `ChunkerTransformStream` | `SqliteVectorOutputStream` (or custom vector DB plugin) |
+| **Web Scraping / API Ingestion** | Custom HTTP/HTML `InputStream` (lazy generator) | HTML parser / cleaner + validation `TransformStream` | `SqliteOutputStream` / `JsonlOutputStream` / custom Excel writer |
+| **AI-Agent Document Automation** | `gaia --headless -d` (inspect) | `rules.toml` iterated via `gaia --headless -t` | `jsonl-output` piped to `jq` or downstream tools |
+| **Conditional ETL & Fan-Out** | Any `InputStream` | `BranchTransformStream` + `ChainedTransformStream` | `MultiOutputStream` (e.g., JSONL stream + CSV/DB archive) |
+
+---
+
 ## Project Structure
 
 ```text
@@ -168,8 +182,12 @@ from pyingestion import (
 PyIngestion().process(
     source="path/to/pdfs",
     input_stream=PdfInputStream(pages_per_unit=1),
-    transform_stream=ChunkerTransformStream(chunk_size=300, chunk_overlap=50, device="cpu"),
-    output_stream=SqliteVectorOutputStream(db_path="vector_store.db", table_name="embeddings"),
+    transform_stream=ChunkerTransformStream(
+        chunk_size=300, chunk_overlap=50, device="cpu"
+    ),
+    output_stream=SqliteVectorOutputStream(
+        db_path="vector_store.db", table_name="embeddings"
+    ),
 )
 ```
 
