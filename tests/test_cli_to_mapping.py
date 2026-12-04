@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
+from gaia.main import cli
 from pyingestion.adapters.outputs import CsvWriteStream, SqliteOutputStream
-from pyingestion.cli.main import cli
 
 
 def test_click_cli_csv_mapping(temp_file_factory):
@@ -11,7 +11,7 @@ def test_click_cli_csv_mapping(temp_file_factory):
         "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
     )
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
             cli,
             [
@@ -39,7 +39,7 @@ def test_click_cli_sqlite_mapping(temp_file_factory):
         "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
     )
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
             cli,
             [

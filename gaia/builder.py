@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import click
 
-from pyingestion.config_models import OutputConfig, PipelineConfig, TransformConfig
+from gaia.config_models import OutputConfig, PipelineConfig, TransformConfig
 from pyingestion.core.ports import (
     ChainedTransformStream,
     InputStream,

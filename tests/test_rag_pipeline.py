@@ -10,15 +10,15 @@ from unittest.mock import patch
 import pytest
 from click.testing import CliRunner
 
-from pyingestion import PyIngestion
-from pyingestion.adapters.outputs import SqliteVectorOutputStream
-from pyingestion.adapters.transforms import ChunkerTransformStream
-from pyingestion.cli.builder import (
+from gaia.builder import (
     build_output_stream_from_config,
     build_transform_stream_from_config,
 )
-from pyingestion.cli.cli_helper import cli
-from pyingestion.config_models import PipelineConfig
+from gaia.cli import cli
+from gaia.config_models import PipelineConfig
+from pyingestion import PyIngestion
+from pyingestion.adapters.outputs import SqliteVectorOutputStream
+from pyingestion.adapters.transforms import ChunkerTransformStream
 from pyingestion.core.ports import InputStream
 
 HAS_SENTENCE_TRANSFORMERS = (
@@ -207,7 +207,7 @@ def test_cli_rag_integration(
     config_file = temp_file_factory("pipeline_rag.toml", toml_content, False)
 
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(cli, ["--config", config_file])
         assert result.exit_code == 0
         mock_run.assert_called_once()
@@ -290,7 +290,7 @@ def test_chunker_transform_stream_production_path_missing_dependency() -> None:
 @pytest.mark.usefixtures("mock_sentence_transformers")
 def test_cli_embed_transform_command() -> None:
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
             cli,
             [

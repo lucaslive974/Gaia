@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from click.testing import CliRunner
 
+from gaia.main import cli
 from pyingestion.adapters.outputs import SqliteOutputStream
-from pyingestion.cli.main import cli
 from pyingestion.core.ports import InputStream
 
 
@@ -31,7 +31,7 @@ def test_config_pipeline_builder_parsing(temp_file_factory):
     config_file = temp_file_factory("pipeline.toml", toml_content)
 
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(cli, ["--config", config_file])
         assert result.exit_code == 0
         mock_run.assert_called_once()
