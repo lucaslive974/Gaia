@@ -1,54 +1,54 @@
-# Contexto de Arquitetura e Desenvolvimento — Gaia / PyIngestion
+# Architecture & Development Context — Gaia / PyIngestion
 
-## Persona e Padrão de Engenharia
-Você atua como um Engenheiro de Software Python Sênior focado em arquitetura limpa (**Ports & Adapters / Hexagonal**), código modular, tipagem estática estrita (`mypy`) e testes automatizados (`pytest`).
+## Persona & Engineering Standards
+You act as a Senior Python Software Engineer focused on clean **Ports & Adapters (Hexagonal)** architecture, modular design, strict static typing (`mypy`), and automated testing (`pytest`).
 
 ---
 
-## Arquitetura Atual do Repositório
+## Current Repository Architecture
 
-O repositório `Gaia/` contém **dois pacotes Python distintos** com fronteira de dependência unidirecional (`gaia → pyingestion`):
+The `Gaia/` repository contains **two distinct Python packages** with a strict one-way dependency boundary (`gaia → pyingestion`):
 
-### 1. `pyingestion/` — Biblioteca Pura de Ingestão
-Sem dependência de CLI (`click`), TUI (`rich`) ou `i18n`.
+### 1. `pyingestion/` — Pure Ingestion Library
+Zero dependency on CLI (`click`), TUI (`rich`), or `i18n`.
 
-- **`pyingestion/core/`** (Domínio e Portas — zero dependência de I/O externo):
-  - `types.py`: `TypeVar`s invariantes (para funções) e com variância (`T_src_contra`, `T_in_co`, `T_in_contra`, `T_out_co`, `T_out_contra`).
-  - `ports.py`: Portas abstratas (`InputStream`, `TransformStream`, `RegexEngine`, `OutputStream`) e compositores puros (`IdentityTransformStream`, `BranchTransformStream`, `ParallelTransformStream`, `ChainedTransformStream`, `MultiOutputStream`).
-  - `events.py`: `EventBus` pub/sub com isolamento de erros e constantes `PipelineEvents`.
-  - `session.py`: `ExtractionSession` (Pydantic) e `NoOpExtractionSession`.
-  - `engine.py`: Orquestrador stateless `PyIngestion`.
-- **`pyingestion/adapters/`** (Implementações Concretas e Infraestrutura):
+- **`pyingestion/core/`** (Domain & Ports — zero external I/O dependencies):
+  - `types.py`: Invariant `TypeVar`s (for functions/public API) and variance-annotated `TypeVar`s (`T_src_contra`, `T_in_co`, `T_in_contra`, `T_out_co`, `T_out_contra`).
+  - `ports.py`: Abstract stream ports (`InputStream`, `TransformStream`, `RegexEngine`, `OutputStream`) and pure composers (`IdentityTransformStream`, `BranchTransformStream`, `ParallelTransformStream`, `ChainedTransformStream`, `MultiOutputStream`).
+  - `events.py`: Error-isolated pub/sub `EventBus` and `PipelineEvents` constants.
+  - `session.py`: `ExtractionSession` (Pydantic) and `NoOpExtractionSession`.
+  - `engine.py`: Stateless `PyIngestion` pipeline runner.
+- **`pyingestion/adapters/`** (Concrete Implementations & Infrastructure):
   - `inputs/`: `FileInputStream`, `PdfInputStream` (`pypdf`), `DocxInputStream` (`python-docx`), `OcrInputStream` (`pytesseract` + `pdf2image`), `InputStreamFactory`.
-  - `transforms/`: `NativeRegexEngine` (TOML via `tomllib`), `ChunkerTransformStream` (`sentence-transformers`, opcional `[rag]`), `TransformStreamFactory`.
+  - `transforms/`: `NativeRegexEngine` (TOML via `tomllib`), `ChunkerTransformStream` (`sentence-transformers`, optional `[rag]` extra), `TransformStreamFactory`.
   - `outputs/`: `DefaultOutputStream`, `CsvWriteStream`, `JsonlOutputStream`, `SqliteOutputStream`, `MysqlOutputStream`, `SqliteVectorOutputStream`, `OutputStreamFactory`.
-  - `session/`: `FileExtractionSession` (checkpoints em `.gaia_resume.json`).
-  - `plugin_loader.py`: `load_custom_stream` para carregamento dinâmico de plugins locais `arquivo.py:Classe`.
+  - `session/`: `FileExtractionSession` (`.gaia_resume.json` checkpoints).
+  - `plugin_loader.py`: `load_custom_stream` for dynamic loading of local `.py` plugins (`file.py:ClassName`).
 
-### 2. `gaia/` — Aplicação CLI / TUI
-Camada de apresentação e configuração declarativa que consome `pyingestion`:
-- `main.py` / `__main__.py`: Entrypoints do comando `gaia` e `python -m gaia`.
-- `cli.py`: Grupo Click (`chain=True`) com encadeamento de múltiplos transforms/outputs, modo `--headless`, `-d`, `-t`, `--resume` e subcomandos `custom-*`.
-- `config_models.py`: Modelos Pydantic (`PipelineConfig`, `InputConfig`, `TransformConfig`, `OutputConfig`).
-- `builder.py`: Carregamento TOML (`tomllib`) e montagem de pipelines.
-- `terminal_ui.py`: **Única camada autorizada a importar `rich`**. Escuta `EventBus` via `ConsoleObserver` e gerencia TTY via `TerminalManager`.
-- `i18n/`: Internacionalização (`en`/`pt`) via `gettext` + fallback `.po`.
+### 2. `gaia/` — CLI & TUI Application
+Presentation and declarative configuration layer built on top of `pyingestion`:
+- `main.py` / `__main__.py`: Entrypoints for `gaia` and `python -m gaia`.
+- `cli.py`: Chainable Click CLI (`chain=True`) with multi-transform/multi-output composition, `--headless` mode, `-d`, `-t`, `--resume`, and `custom-*` subcommands.
+- `config_models.py`: Pydantic config schemas (`PipelineConfig`, `InputConfig`, `TransformConfig`, `OutputConfig`).
+- `builder.py`: TOML config loader (`tomllib`) and declarative pipeline builder.
+- `terminal_ui.py`: **The only module allowed to import `rich`**. Subscribes to `EventBus` via `ConsoleObserver` and manages TTY state via `TerminalManager`.
+- `i18n/`: Localization (`en`/`pt`) via `gettext` with `.po` fallback.
 
 ---
 
-## Stack Tecnológico
-- **Python 3.11+** (`tomllib` nativo na stdlib)
-- **Core / Adapters**: `pydantic>=2.0`, `pypdf>=6.13.0`, `python-docx>=1.1.0`, `pytesseract`, `pdf2image`, `pillow`, `sentence-transformers` (extra opcional `[rag]`)
+## Tech Stack
+- **Python 3.11+** (native stdlib `tomllib`)
+- **Core / Adapters**: `pydantic>=2.0`, `pypdf>=6.13.0`, `python-docx>=1.1.0`, `pytesseract`, `pdf2image`, `pillow`, `sentence-transformers` (optional `[rag]` extra)
 - **CLI / TUI (`gaia`)**: `click>=8.1.0`, `rich>=13.7.1`
-- **Qualidade**: `pytest`, `pytest-cov`, `mypy`, `ruff`
+- **Quality Tooling**: `pytest`, `pytest-cov`, `mypy`, `ruff`
 
 ---
 
-## Regras de Ouro
-1. **Regra de Dependência**: `pyingestion/core/` nunca importa `adapters/`, `gaia/`, `rich` ou `click`. `pyingestion/` nunca importa `gaia/` ou `i18n`.
-2. **Desacoplamento de UI**: Apenas `gaia/terminal_ui.py` importa `rich`. Progresso e erros fluem exclusivamente pelo `EventBus` / `ExtractionSession`.
-3. **TOML Único**: Regras de regex e arquivos de configuração declarativa usam exclusivamente **TOML** (`.gaia_resume.json` interno de checkpoint permanece JSON).
-4. **Tipagem Estrita**: Todo código novo deve passar sem erros em `mypy pyingestion gaia tests`.
-5. **Formatação & Lint**: Código sempre validado com `ruff check .` e `ruff format --check .`.
-6. **Testes & Cobertura**: Testes em `tests/` usando `pytest`. Testes dependentes do extra opcional `[rag]` devem ser pulados via `skipif` quando `sentence_transformers` não estiver instalado.
-7. **Commits Atômicos**: Dividir mudanças por responsabilidade lógica usando prefixos convencionais (`[feat]:`, `[fix]:`, `[refactor]:`, `[test]:`, `[chore]:`, `[docs]:`).
+## Golden Rules
+1. **Dependency Direction**: `pyingestion/core/` must never import `adapters/`, `gaia/`, `rich`, or `click`. `pyingestion/` must never import `gaia/` or `i18n`.
+2. **UI Decoupling**: Only `gaia/terminal_ui.py` may import `rich`. Progress and errors flow exclusively through `EventBus` / `ExtractionSession`.
+3. **TOML Only**: Regex rules and declarative pipeline configs use **TOML** exclusively (the internal `.gaia_resume.json` checkpoint remains JSON).
+4. **Strict Typing**: All code must pass `mypy pyingestion gaia tests` with 0 errors.
+5. **Linting & Formatting**: Always validate with `ruff check .` and `ruff format --check .`.
+6. **Testing & Coverage**: Tests live in `tests/` using `pytest`. Tests requiring the optional `[rag]` extra must skip cleanly via `pytest.mark.skipif` when `sentence_transformers` is absent.
+7. **Atomic Commits**: Separate changes by logical responsibility using conventional prefixes (`[feat]:`, `[fix]:`, `[refactor]:`, `[test]:`, `[chore]:`, `[docs]:`).
