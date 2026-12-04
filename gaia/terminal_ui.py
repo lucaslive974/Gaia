@@ -9,7 +9,7 @@ from rich.panel import Panel
 from rich.progress import Progress
 from rich.table import Table
 
-from pyingestion.i18n import Language, _, get_lang
+from gaia.i18n import Language, _, get_lang
 
 select: ModuleType | None
 termios: ModuleType | None

@@ -27,11 +27,11 @@ dependencies = [
 
 
 [project.scripts]
-pyingestion = "pyingestion.cli.main:main"
+gaia = "gaia.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["pyingestion*"]
+include = ["pyingestion*", "gaia*"]
 
 [project.optional-dependencies]
 dev = [
@@ -44,7 +44,7 @@ rag = [
 ]
 
 [tool.setuptools.package-data]
-pyingestion = ["locale/**/*.po", "locale/**/*.mo"]
+gaia = ["i18n/locale/**/*.po", "i18n/locale/**/*.mo"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

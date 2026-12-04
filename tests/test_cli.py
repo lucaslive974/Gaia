@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from click.testing import CliRunner
 
-from pyingestion.cli.main import cli
+from gaia.main import cli
 from pyingestion.core.engine import PyIngestion
 
 
@@ -11,7 +11,7 @@ def test_main_execution_flow_to_ui(temp_file_factory):
         "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
     )
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_with_ui") as mock_run:
+    with patch("gaia.terminal_ui.run_with_ui") as mock_run:
         result = runner.invoke(
             cli,
             [
@@ -31,7 +31,7 @@ def test_main_execution_flow_to_ui(temp_file_factory):
 
 def test_main_execution_flow_to_dump():
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_dump_mode") as mock_run_dump:
+    with patch("gaia.terminal_ui.run_dump_mode") as mock_run_dump:
         result = runner.invoke(cli, ["--dump", __file__, "pdf-input"])
         assert result.exit_code == 0
         mock_run_dump.assert_called_once()
@@ -42,7 +42,7 @@ def test_main_execution_flow_to_test(temp_file_factory):
         "rules.json", {"invoice_title": {"regex": ".*"}}, is_json=True
     )
     runner = CliRunner()
-    with patch("pyingestion.cli.terminal_ui.run_test_mode") as mock_run_test:
+    with patch("gaia.terminal_ui.run_test_mode") as mock_run_test:
         result = runner.invoke(
             cli, ["--test", __file__, "pdf-input", "regex-transform", "-g", rules_file]
         )
@@ -72,14 +72,14 @@ def test_app_controller_validations_and_process(mock_exists):
     mock_exists.assert_any_call("/dummy/input")
 
 
-@patch("pyingestion.cli.terminal_ui.Console")
-@patch("pyingestion.cli.terminal_ui.Progress")
-@patch("pyingestion.cli.terminal_ui.Live")
-@patch("pyingestion.cli.terminal_ui.TerminalManager")
+@patch("gaia.terminal_ui.Console")
+@patch("gaia.terminal_ui.Progress")
+@patch("gaia.terminal_ui.Live")
+@patch("gaia.terminal_ui.TerminalManager")
 @patch("pyingestion.PyIngestion")
 @patch("pyingestion.adapters.session.FileExtractionSession")
-@patch("pyingestion.cli.terminal_ui.os.path.exists")
-@patch("pyingestion.cli.terminal_ui.os.remove")
+@patch("gaia.terminal_ui.os.path.exists")
+@patch("gaia.terminal_ui.os.remove")
 def test_cli_log_deletion(
     mock_remove,
     mock_exists,
@@ -97,7 +97,7 @@ def test_cli_log_deletion(
     output_stream = MagicMock()
 
     # Scenario 1: Resume is False -> Should remove gaia_errors.log if it exists
-    from pyingestion.cli.terminal_ui import run_with_ui
+    from gaia.terminal_ui import run_with_ui
 
     run_with_ui(
         source="/dummy/input",

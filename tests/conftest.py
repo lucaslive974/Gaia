@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from pyingestion.i18n import Language, set_lang
+from gaia.i18n import Language, set_lang
 
 
 @pytest.fixture(autouse=True)

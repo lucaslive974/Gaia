@@ -10,10 +10,10 @@ cd "$PROJECT_ROOT"
 
 echo "Compiling locales..."
 
-mkdir -p pyingestion/locale/en/LC_MESSAGES
-mkdir -p pyingestion/locale/pt/LC_MESSAGES
+mkdir -p gaia/i18n/locale/en/LC_MESSAGES
+mkdir -p gaia/i18n/locale/pt/LC_MESSAGES
 
-msgfmt -o pyingestion/locale/en/LC_MESSAGES/messages.mo pyingestion/locale/en/messages.po
-msgfmt -o pyingestion/locale/pt/LC_MESSAGES/messages.mo pyingestion/locale/pt/messages.po
+msgfmt -o gaia/i18n/locale/en/LC_MESSAGES/messages.mo gaia/i18n/locale/en/messages.po
+msgfmt -o gaia/i18n/locale/pt/LC_MESSAGES/messages.mo gaia/i18n/locale/pt/messages.po
 
 echo "Locales compiled successfully!"

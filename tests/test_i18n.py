@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from pyingestion.i18n import (
+from gaia.i18n import (
     Language,
     _,
     get_lang,
@@ -65,7 +65,7 @@ class TestI18nAutoDetection:
         ],
     )
     def test_parse_lang_from_argv_scenarios(self, argv, system_lang, expected):
-        with patch("pyingestion.i18n.get_system_lang", return_value=system_lang):
+        with patch("gaia.i18n.get_system_lang", return_value=system_lang):
             assert parse_lang_from_argv(argv) == expected
 
     @pytest.mark.parametrize(

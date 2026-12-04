@@ -3,13 +3,13 @@ from typing import cast
 
 import click
 
-from pyingestion.cli.builder import (
+from gaia.builder import (
     build_input_stream_from_config,
     build_output_stream_from_config,
     build_transform_stream_from_config,
     load_config_file,
 )
-from pyingestion.i18n import set_lang
+from gaia.i18n import set_lang
 
 
 @click.group(chain=True, invoke_without_command=True)
@@ -204,7 +204,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
         config_data = load_config_file(config_path)
         if "config" in config_data and isinstance(config_data["config"], dict):
             config_data = config_data["config"]
-        from pyingestion.config_models import PipelineConfig
+        from gaia.config_models import PipelineConfig
 
         try:
             config_obj = PipelineConfig.model_validate(config_data)
@@ -240,7 +240,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
 
     # 1. Run Dump Mode
     if dump_file:
-        from pyingestion.cli.terminal_ui import run_dump_mode
+        from gaia.terminal_ui import run_dump_mode
 
         if not input_stream:
             raise click.UsageError("Dump mode requires an input stream type.")
@@ -262,7 +262,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
                         transform_stream = NativeRegexEngine.from_file(regex_path)
             if not transform_stream:
                 raise click.UsageError("Test mode requires a transform stream.")
-        from pyingestion.cli.terminal_ui import run_test_mode
+        from gaia.terminal_ui import run_test_mode
 
         run_test_mode(test_file, transform_stream, input_stream=input_stream)
         return
@@ -305,7 +305,7 @@ def process_pipeline(ctx, _processors, **_kwargs):
 
         input_stream = PdfInputStream()
 
-    from pyingestion.cli.terminal_ui import run_with_ui
+    from gaia.terminal_ui import run_with_ui
 
     run_with_ui(
         source,

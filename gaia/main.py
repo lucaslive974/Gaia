@@ -1,4 +1,4 @@
-from pyingestion.cli.cli_helper import cli
+from gaia.cli import cli
 
 
 def main():
