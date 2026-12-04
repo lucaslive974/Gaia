@@ -19,6 +19,7 @@ from pyingestion.adapters import (
     SqliteVectorOutputStream,
     TransformStreamFactory,
     TransformStreamType,
+    load_custom_stream,
 )
 from pyingestion.core import (
     ChainedTransformStream,
@@ -74,4 +75,5 @@ __all__ = [
     "T_in",
     "T_out",
     "T_source",
+    "load_custom_stream",
 ]
