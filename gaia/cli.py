@@ -289,15 +289,91 @@ def _resolve_streams(
     return input_stream, transform_stream, output_stream
 
 
+def _run_dump_headless(
+    dump_file: str,
+    input_stream: InputStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+) -> None:
+    try:
+        first_unit = next(iter(input_stream.read(dump_file)), None)
+        if first_unit is None:
+            sys.stderr.write("ERROR: No text extracted from file.\n")
+            sys.exit(1)
+        sys.stdout.write(str(first_unit))
+        if not str(first_unit).endswith("\n"):
+            sys.stdout.write("\n")
+        sys.stdout.flush()
+    except Exception as e:
+        sys.stderr.write(f"ERROR: {e}\n")
+        sys.exit(1)
+
+
 def _execute_dump_mode(
     dump_file: str,
     input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    headless: bool = False,
 ) -> None:
-    from gaia.terminal_ui import run_dump_mode
-
     if not input_stream:
         raise click.UsageError("Dump mode requires an input stream type.")
+    if headless:
+        _run_dump_headless(dump_file, input_stream)
+        return
+
+    from gaia.terminal_ui import run_dump_mode
+
     run_dump_mode(dump_file, input_stream)
+
+
+def _run_test_headless(
+    test_file: str,
+    input_stream: InputStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+    transform_stream: TransformStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+) -> None:
+    parse_test_fn = getattr(transform_stream, "parse_test", None)
+    patterns = getattr(transform_stream, "patterns", None)
+    if not callable(parse_test_fn) or not isinstance(patterns, dict):
+        raise click.UsageError(
+            "Headless test mode requires a regex transform stream supporting parse_test."
+        )
+
+    try:
+        first_unit = next(iter(input_stream.read(test_file)), None)
+        if first_unit is None:
+            sys.stderr.write("ERROR: No pages/units extracted from file.\n")
+            sys.exit(1)
+    except Exception as e:
+        sys.stderr.write(f"ERROR: {e}\n")
+        sys.exit(1)
+
+    results, matched_status = cast(
+        tuple[dict[str, str], dict[str, bool]], parse_test_fn(first_unit)
+    )
+    missing_required: list[str] = []
+    fields: dict[str, dict[str, object]] = {}
+
+    for key, entry in patterns.items():
+        required = bool(entry.get("required", False))
+        val = results.get(key, "")
+        matched = bool(matched_status.get(key, False))
+        if required and not val:
+            missing_required.append(key)
+        fields[key] = {
+            "matched": matched,
+            "required": required,
+            "value": val,
+        }
+
+    payload = {
+        "file": test_file,
+        "rules": getattr(transform_stream, "config_file", None),
+        "ok": len(missing_required) == 0,
+        "missing_required": missing_required,
+        "fields": fields,
+    }
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+    if missing_required:
+        sys.exit(1)
 
 
 def _execute_test_mode(
@@ -305,11 +381,18 @@ def _execute_test_mode(
     input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
     transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
     resume: bool,
+    headless: bool = False,
 ) -> None:
     if not transform_stream and resume:
         transform_stream = _resolve_transform_from_resume(str(test_file))
     if not transform_stream:
         raise click.UsageError("Test mode requires a transform stream.")
+
+    if headless:
+        if not input_stream:
+            raise click.UsageError("Test mode requires an input stream type.")
+        _run_test_headless(test_file, input_stream, transform_stream)
+        return
 
     from gaia.terminal_ui import run_test_mode
 
@@ -440,11 +523,13 @@ def process_pipeline(
     )
 
     if dump_file:
-        _execute_dump_mode(dump_file, input_stream)
+        _execute_dump_mode(dump_file, input_stream, headless=headless)
         return
 
     if test_file:
-        _execute_test_mode(test_file, input_stream, transform_stream, resume)
+        _execute_test_mode(
+            test_file, input_stream, transform_stream, resume, headless=headless
+        )
         return
 
     if headless or _is_stdout_output(output_stream):
