@@ -166,3 +166,47 @@ def test_default_output_stream_generator():
     # Test that iterating over it returns a generator yielding items
     results = list(stream)
     assert results == [{"field": "val1"}, {"field": "val2"}]
+
+
+def test_cli_jsonl_output_runs_headless_and_streams_stdout(tmp_path, temp_file_factory):
+    import json
+
+    pdf_file = tmp_path / "sample.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4 dummy")
+    rules_file = temp_file_factory(
+        "rules.toml",
+        "[title]\nregex = 'Title:\\s*(\\S+)'\nrequired = true\n",
+    )
+
+    mock_reader = MagicMock()
+    page1 = MagicMock()
+    page1.extract_text.return_value = "Title: Doc-01"
+    page2 = MagicMock()
+    page2.extract_text.return_value = "Title: Doc-02"
+    mock_reader.pages = [page1, page2]
+
+    runner = CliRunner()
+    with (
+        patch("pyingestion.adapters.inputs.pdf.PdfReader", return_value=mock_reader),
+        patch("gaia.terminal_ui.run_with_ui") as mock_ui,
+    ):
+        result = runner.invoke(
+            cli,
+            [
+                "--source",
+                str(pdf_file),
+                "pdf-input",
+                "regex-transform",
+                "-g",
+                rules_file,
+                "jsonl-output",
+            ],
+        )
+
+    assert result.exit_code == 0
+    mock_ui.assert_not_called()
+    lines = result.output.strip().splitlines()
+    assert [json.loads(line) for line in lines] == [
+        {"title": "Doc-01"},
+        {"title": "Doc-02"},
+    ]

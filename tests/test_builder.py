@@ -12,6 +12,7 @@ from gaia.builder import (
 from pyingestion.adapters.inputs import DocxInputStream, PdfInputStream
 from pyingestion.adapters.outputs import (
     CsvWriteStream,
+    JsonlOutputStream,
     SqliteOutputStream,
     SqliteVectorOutputStream,
 )
@@ -97,6 +98,11 @@ def test_build_output_stream_from_config_variants() -> None:
     out_sqlite_default = build_output_stream_from_config({"to": "sqlite"})
     assert isinstance(out_sqlite_default, SqliteOutputStream)
     assert out_sqlite_default.db_path == "records.db"
+
+    # Default jsonl via `to` streams to stdout
+    out_jsonl_default = build_output_stream_from_config({"to": "jsonl"})
+    assert isinstance(out_jsonl_default, JsonlOutputStream)
+    assert out_jsonl_default.is_stdout is True
 
     # String shortcut converting .csv -> .db when to="sqlite"
     out_sqlite_str = build_output_stream_from_config(

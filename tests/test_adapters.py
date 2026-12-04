@@ -13,6 +13,7 @@ from pyingestion.adapters.inputs import (
 )
 from pyingestion.adapters.outputs import (
     CsvWriteStream,
+    JsonlOutputStream,
     MysqlOutputStream,
     OutputStreamFactory,
     SqliteOutputStream,
@@ -42,6 +43,41 @@ def test_csv_write_stream_writes_header_once_and_appends(tmp_path: Path) -> None
         {"name": "Alice", "city": "SP"},
         {"name": "Bob", "city": "RJ"},
     ]
+
+
+# --- JsonlOutputStream ---
+
+
+def test_jsonl_output_stream_writes_to_stdout(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    stream = JsonlOutputStream()
+    assert stream.is_stdout is True
+    assert stream.get_path() is None
+
+    stream.write({"name": "João", "code": "001"})
+    stream.write({"name": "Maria", "code": "002"})
+
+    captured = capsys.readouterr()
+    lines = captured.out.strip().splitlines()
+    assert len(lines) == 2
+    assert '"João"' in lines[0]
+    assert '"002"' in lines[1]
+
+
+def test_jsonl_output_stream_writes_to_file(tmp_path: Path) -> None:
+    import json
+
+    out_file = tmp_path / "out.jsonl"
+    stream = JsonlOutputStream(str(out_file))
+    assert stream.is_stdout is False
+    assert stream.get_path() == str(out_file)
+
+    stream.write({"a": 1})
+    stream.write({"b": 2})
+
+    lines = out_file.read_text(encoding="utf-8").strip().splitlines()
+    assert [json.loads(line) for line in lines] == [{"a": 1}, {"b": 2}]
 
 
 # --- MysqlOutputStream ---
@@ -107,6 +143,14 @@ def test_output_stream_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     csv_out = OutputStreamFactory.create("csv", {"path": "custom.csv"})
     assert isinstance(csv_out, CsvWriteStream)
     assert csv_out.get_path() == "custom.csv"
+
+    jsonl_stdout = OutputStreamFactory.create("jsonl", {})
+    assert isinstance(jsonl_stdout, JsonlOutputStream)
+    assert jsonl_stdout.is_stdout is True
+
+    jsonl_file = OutputStreamFactory.create("jsonl", {"path": "out.jsonl"})
+    assert isinstance(jsonl_file, JsonlOutputStream)
+    assert jsonl_file.get_path() == "out.jsonl"
 
     sqlite_out = OutputStreamFactory.create(
         "sqlite", {"db_path": "a.db", "table": "tbl"}

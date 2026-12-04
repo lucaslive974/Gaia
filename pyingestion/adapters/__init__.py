@@ -9,6 +9,7 @@ from pyingestion.adapters.inputs import (
 from pyingestion.adapters.outputs import (
     CsvWriteStream,
     DefaultOutputStream,
+    JsonlOutputStream,
     MysqlOutputStream,
     OutputStreamFactory,
     OutputStreamType,
@@ -38,6 +39,7 @@ __all__ = [
     "TransformStreamFactory",
     "DefaultOutputStream",
     "CsvWriteStream",
+    "JsonlOutputStream",
     "SqliteOutputStream",
     "MysqlOutputStream",
     "SqliteVectorOutputStream",
