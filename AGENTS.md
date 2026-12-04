@@ -150,11 +150,16 @@ from pyingestion import (
 )
 ```
 
-### Core Pipeline Semantics
+### Core Pipeline Semantics (Linear & DAG Composition)
 1. `InputStream[T_src, T_in].read(source, session=None)` yields units lazily (`Generator`).
 2. `PyIngestion.process(source, input_stream, transform_stream, output_stream, session=None) -> bool` skips blank `str` units, calls `transform_stream.transform(unit)`, and passes the result to `output_stream.write(item)`.
 3. Raising `ValueError` inside `transform()` marks that unit as a failed page (logged via `session.log_failed_page`) without aborting the rest of the batch.
-4. Use `ChainedTransformStream.compose(t1, t2)` for `mypy`-verified sequential pipelines, `BranchTransformStream(predicate, left, right)` for binary conditional decision trees, `ParallelTransformStream([...])` to merge dict outputs, and `MultiOutputStream([...])` to fan out to multiple outputs.
+4. **DAG & Tree Composition** (Python API): combine pure stream composers recursively to build complex topologies without leaving `PyIngestion`:
+   - `ChainedTransformStream.compose(t1, t2)` — `mypy`-verified sequential pipeline (`A → B → C`).
+   - `ParallelTransformStream([t1, t2])` — parallel fan-out merging multiple dict-producing transforms.
+   - `BranchTransformStream(predicate, left, right)` — recursive binary decision tree (use `IdentityTransformStream` for pass-through branches, or wrap an `OutputStream` in a thin pass-through `TransformStream` to route conditionally to different sinks).
+   - `MultiOutputStream([out1, out2])` — fan-out to multiple outputs simultaneously.
+   - *(Note: the `gaia` CLI intentionally stays linear — `Input → Transform* → Output*`; use the Python API when building branching trees/DAGs.)*
 
 ---
 
