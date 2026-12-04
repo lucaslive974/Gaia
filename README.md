@@ -354,6 +354,7 @@ ruff format --check .
 
 ## Documentation for AI Agents & LLMs
 
+- **`gaia docs`** / **`gaia docs --short`** — Print the bundled AI agent operational guide (or compact LLM reference) straight from any installed `pyingestion` wheel — no repo clone needed.
 - **[AGENTS.md](AGENTS.md)** — Complete operational guide for AI agents using `gaia`/`pyingestion` (including the inspect → write TOML → headless test → stream/plugin workflow) and contributing to this repository.
 - **[llms.txt](llms.txt)** — Compact LLM-friendly index of entrypoints, commands, and APIs.
 - **[context.md](context.md)** — Architectural principles and engineering guidelines for contributors.

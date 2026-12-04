@@ -4,6 +4,7 @@
 
 ## Quick Reference for LLMs & Agents
 
+- Built-in CLI guide (available after `pip install pyingestion`): `gaia docs` / `gaia docs --short`
 - Full operational guide for AI agents: [AGENTS.md](AGENTS.md)
 - Human overview & installation: [README.md](README.md)
 - Developer architecture context: [context.md](context.md)
