@@ -1,5 +1,7 @@
 import json
 import os
+import signal
+import sys
 from typing import Any, cast
 
 import click
@@ -41,9 +43,14 @@ from pyingestion.core.ports import InputStream, OutputStream, TransformStream
 @click.option(
     "--lang", "-l", type=click.Choice(["en", "pt"]), help="Language for the interface."
 )
+@click.option(
+    "--headless",
+    is_flag=True,
+    help="Run without terminal UI (useful for piping and automation).",
+)
 @click.version_option(version="0.5.3b1", package_name="pyingestion")
 @click.pass_context
-def cli(ctx, source, resume, test, dump, config, lang):
+def cli(ctx, source, resume, test, dump, config, lang, headless):
     """
     PyIngestion Command Line Tool
     """
@@ -53,6 +60,7 @@ def cli(ctx, source, resume, test, dump, config, lang):
     ctx.obj["test"] = test
     ctx.obj["dump"] = dump
     ctx.obj["config"] = config
+    ctx.obj["headless"] = headless
 
     if lang:
         set_lang(lang)
@@ -142,6 +150,21 @@ def csv_output(ctx, output):
     from pyingestion.adapters.outputs import CsvWriteStream
 
     ctx.obj["output_stream"] = CsvWriteStream(output)
+
+
+@cli.command("jsonl-output")
+@click.option(
+    "-o",
+    "--output",
+    "--path",
+    default=None,
+    help="Path to output JSONL file (defaults to stdout).",
+)
+@click.pass_context
+def jsonl_output(ctx, output):
+    from pyingestion.adapters.outputs import JsonlOutputStream
+
+    ctx.obj["output_stream"] = JsonlOutputStream(output)
 
 
 @cli.command("sqlite-output")
@@ -293,13 +316,16 @@ def _execute_test_mode(
     run_test_mode(test_file, transform_stream, input_stream=input_stream)
 
 
-def _execute_ui_mode(
+def _resolve_execution_inputs(
     source: str | None,
     input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
     transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
-    output_stream: OutputStream[Any],  # pyright: ignore[reportExplicitAny]
     resume: bool,
-) -> None:
+) -> tuple[
+    str,
+    InputStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+    TransformStream[Any, Any],  # pyright: ignore[reportExplicitAny]
+]:
     if not source and resume:
         source = _resolve_source_from_resume()
     if not source:
@@ -315,12 +341,79 @@ def _execute_ui_mode(
 
         input_stream = PdfInputStream()
 
+    return source, input_stream, transform_stream
+
+
+def _is_stdout_output(output_stream: OutputStream[Any]) -> bool:  # pyright: ignore[reportExplicitAny]
+    return bool(getattr(output_stream, "is_stdout", False))
+
+
+def _execute_headless_mode(
+    source: str | None,
+    input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    output_stream: OutputStream[Any],  # pyright: ignore[reportExplicitAny]
+    resume: bool,
+) -> None:
+    resolved_source, resolved_input, resolved_transform = _resolve_execution_inputs(
+        source, input_stream, transform_stream, resume
+    )
+
+    if hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+    from pyingestion.adapters.session import FileExtractionSession
+    from pyingestion.core.engine import PyIngestion
+    from pyingestion.core.events import PipelineEvents
+
+    session: FileExtractionSession | None = None
+    if resume:
+        state_data = FileExtractionSession.load(resolved_source)
+        if not state_data:
+            raise click.ClickException("No resume state found for the given source.")
+        session = FileExtractionSession.model_validate(state_data)
+    else:
+        session = FileExtractionSession(
+            input_dir=resolved_source,
+            config_file=getattr(resolved_transform, "config_file", None),
+        )
+
+    session.bus.on(
+        PipelineEvents.EXTRACTION_ERROR,
+        lambda session, error_message, **_kw: sys.stderr.write(
+            f"ERROR: {error_message}\n"
+        ),
+    )
+
+    runner = PyIngestion()
+    success = runner.process(
+        source=resolved_source,
+        input_stream=resolved_input,
+        transform_stream=resolved_transform,
+        output_stream=output_stream,
+        session=session,
+    )
+    if not success:
+        sys.exit(1)
+
+
+def _execute_ui_mode(
+    source: str | None,
+    input_stream: InputStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    transform_stream: TransformStream[Any, Any] | None,  # pyright: ignore[reportExplicitAny]
+    output_stream: OutputStream[Any],  # pyright: ignore[reportExplicitAny]
+    resume: bool,
+) -> None:
+    resolved_source, resolved_input, resolved_transform = _resolve_execution_inputs(
+        source, input_stream, transform_stream, resume
+    )
+
     from gaia.terminal_ui import run_with_ui
 
     run_with_ui(
-        source,
-        input_stream=input_stream,
-        transform_stream=transform_stream,
+        resolved_source,
+        input_stream=resolved_input,
+        transform_stream=resolved_transform,
         output_stream=output_stream,
         resume=resume,
     )
@@ -333,6 +426,7 @@ def process_pipeline(
 ) -> None:
     source = ctx.obj.get("source")
     resume = bool(ctx.obj.get("resume"))
+    headless = bool(ctx.obj.get("headless"))
     test_file = ctx.obj.get("test")
     dump_file = ctx.obj.get("dump")
     config_path = ctx.obj.get("config")
@@ -351,6 +445,12 @@ def process_pipeline(
 
     if test_file:
         _execute_test_mode(test_file, input_stream, transform_stream, resume)
+        return
+
+    if headless or _is_stdout_output(output_stream):
+        _execute_headless_mode(
+            source, input_stream, transform_stream, output_stream, resume
+        )
         return
 
     _execute_ui_mode(source, input_stream, transform_stream, output_stream, resume)

@@ -96,6 +96,8 @@ def build_output_stream_from_config(
     output_data = config_data.output
     if not output_data:
         to_dest = config_data.to or "csv"
+        if to_dest == "jsonl":
+            return OutputStreamFactory.create("jsonl", {})
         out_path = "output.csv"
         if to_dest == "sqlite":
             out_path = "records.db"
