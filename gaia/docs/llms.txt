@@ -1,0 +1,26 @@
+# Gaia & PyIngestion — Quick Reference for LLMs
+
+## Headless CLI Loop
+1. Inspect raw first page/unit:
+   gaia --headless -d <file>
+2. Write TOML rules (literal '...' regexes, sequential document order):
+   [field_name]
+   regex = 'Label:\s*(?P<field_name>\S+)'
+   required = true
+3. Validate rules -> compact JSON on stdout (exit 0 = ok, exit 1 = missing required):
+   gaia --headless -t <file> regex-transform -g rules.toml
+4. Stream JSONL to stdout (auto-headless, SIGPIPE-safe) or run TOML pipeline:
+   gaia --source <path> pdf-input regex-transform -g rules.toml jsonl-output
+   gaia --headless --config pipeline.toml
+
+## Chainable CLI Subcommands
+- Inputs: pdf-input, docx-input, ocr-input, custom-input --target file.py:Class [--arg k=v]
+- Transforms (multi -> ChainedTransformStream): regex-transform -g rules.toml, embed-transform, custom-transform --target file.py:Class [--arg k=v]
+- Outputs (multi -> MultiOutputStream): csv-output -o out.csv, jsonl-output [-o out.jsonl], sqlite-output --db f.db --table t, sqlite-vector-output, mysql-output, custom-output --target file.py:Class [--arg k=v]
+
+## Python API & DAG Composers (`from pyingestion import ...`)
+- Runner: PyIngestion().process(source, input_stream, transform_stream, output_stream, session=None)
+- Composers: ChainedTransformStream.compose(...), ParallelTransformStream([...]), BranchTransformStream(predicate, left, right), IdentityTransformStream(), MultiOutputStream([...])
+- Custom .py plugins: load_custom_stream("file.py:ClassName", TransformStream, kwargs)
+
+Run `gaia docs` for the full guide.

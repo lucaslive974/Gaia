@@ -1,3 +1,4 @@
+import importlib.resources
 import json
 import os
 import signal
@@ -72,7 +73,9 @@ def _add_output_stream(
 @click.pass_context
 def cli(ctx, source, resume, test, dump, config, lang, headless):
     """
-    PyIngestion Command Line Tool
+    Gaia — Document Ingestion CLI powered by PyIngestion.
+
+    Run `gaia docs` (or `gaia docs --short`) for the AI agent & CLI guide.
     """
     ctx.ensure_object(dict)
     ctx.obj["source"] = source
@@ -84,6 +87,25 @@ def cli(ctx, source, resume, test, dump, config, lang, headless):
 
     if lang:
         set_lang(lang)
+
+
+@cli.command("docs")
+@click.option(
+    "--short",
+    is_flag=True,
+    help="Print the compact quick-reference version (llms.txt).",
+)
+@click.pass_context
+def show_docs(ctx: click.Context, short: bool) -> None:
+    """Print the packaged AI agent & CLI operational guide to stdout."""
+    filename = "llms.txt" if short else "agent_guide.md"
+    content = (
+        importlib.resources.files("gaia.docs")
+        .joinpath(filename)
+        .read_text(encoding="utf-8")
+    )
+    click.echo(content, nl=False)
+    ctx.obj["skip_pipeline"] = True
 
 
 @cli.command("pdf-input")
@@ -638,6 +660,9 @@ def _execute_ui_mode(
 def process_pipeline(
     ctx: click.Context, _processors: object, **_kwargs: object
 ) -> None:
+    if ctx.obj.get("skip_pipeline"):
+        return
+
     source = ctx.obj.get("source")
     resume = bool(ctx.obj.get("resume"))
     headless = bool(ctx.obj.get("headless"))

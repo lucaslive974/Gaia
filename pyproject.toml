@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyingestion"
-version = "0.6.0"
+version = "0.6.1"
 description = "General-purpose document data ingestion library and Gaia CLI."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -43,7 +43,12 @@ rag = [
 ]
 
 [tool.setuptools.package-data]
-gaia = ["i18n/locale/**/*.po", "i18n/locale/**/*.mo"]
+gaia = [
+    "i18n/locale/**/*.po",
+    "i18n/locale/**/*.mo",
+    "docs/*.md",
+    "docs/*.txt",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

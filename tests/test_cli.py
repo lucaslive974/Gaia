@@ -318,3 +318,19 @@ def test_cli_headless_test_mode_missing_required_exits_nonzero(
     payload = json.loads(result.output)
     assert payload["ok"] is False
     assert payload["missing_required"] == ["title"]
+
+
+def test_cli_docs_command_prints_full_and_short_guides():
+    runner = CliRunner()
+    with patch("gaia.terminal_ui.run_with_ui") as mock_ui:
+        full_res = runner.invoke(cli, ["docs"])
+        short_res = runner.invoke(cli, ["docs", "--short"])
+
+    assert full_res.exit_code == 0
+    assert "AI Agent Operational Guide" in full_res.output
+    assert "gaia --headless -d" in full_res.output
+
+    assert short_res.exit_code == 0
+    assert "Quick Reference for LLMs" in short_res.output
+    assert len(short_res.output) < len(full_res.output)
+    mock_ui.assert_not_called()
