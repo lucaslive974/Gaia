@@ -79,3 +79,22 @@ python_version = "3.11"
 [[tool.mypy.overrides]]
 module = ["pymysql.*", "pytesseract.*", "sentence_transformers.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["pyingestion", "gaia"]
+omit = [
+    "gaia/__main__.py",
+    "gaia/main.py",
+    "gaia/terminal_ui.py",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "@abstractmethod",
+    "@overload",
+    "raise NotImplementedError",
+]
+
