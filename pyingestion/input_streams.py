@@ -127,8 +127,8 @@ class DocxInputStream(FileInputStream):
         from docx.text.paragraph import Paragraph
 
         doc = docx.Document(docx_path)
-        pages = []
-        current_page_text = []
+        pages: list[str] = []
+        current_page_text: list[str] = []
 
         def has_page_break(p: Paragraph) -> bool:
             if p.paragraph_format.page_break_before:
@@ -357,7 +357,7 @@ class OcrInputStream(FileInputStream):
                         except Exception as e:
                             page_text = ""
                             if session:
-                                session.observer.on_error(
+                                session.error(
                                     f"Error running OCR on PDF page {page_num}: {e}"
                                 )
                             else:
@@ -391,9 +391,7 @@ class OcrInputStream(FileInputStream):
                             text = pytesseract.image_to_string(img)
                     except Exception as e:
                         if session:
-                            session.observer.on_error(
-                                f"Error running OCR on image file: {e}"
-                            )
+                            session.error(f"Error running OCR on image file: {e}")
                         else:
                             raise e
 
